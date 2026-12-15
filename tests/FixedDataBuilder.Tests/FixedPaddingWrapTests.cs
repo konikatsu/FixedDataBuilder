@@ -47,6 +47,7 @@ internal static partial class Program
             foreach (var profile in new[] { DataEncodingProfile.Utf8WithNationalText, DataEncodingProfile.ShiftJis, DataEncodingProfile.StrictShiftJis })
             {
                 using var form = new MainForm();
+                Get<ToolStripMenuItem>(form, "fieldRowsButton").PerformClick();
                 Get<List<FieldDefinition>>(form, "fields").Add(new("文字", FieldDataType.Text, 8));
                 Get<List<List<string>>>(form, "records").Add(new() { "漢" });
                 typeof(MainForm).GetField("currentDataEncodingProfile", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(form, profile);

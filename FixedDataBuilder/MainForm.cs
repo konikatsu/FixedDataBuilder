@@ -63,8 +63,8 @@ public sealed partial class MainForm : Form
     private readonly ToolStripStatusLabel statusLabel = new();
     private readonly ToolStripMenuItem fieldRowsButton;
     private readonly ToolStripMenuItem recordRowsButton;
-    private readonly ToolStripMenuItem wrapDisplayButton = new("折り返し表示") { Name = "WrapDisplay", CheckOnClick = true };
-    private DisplayWrapOptions displayWrapOptions = new(Unit: WrapUnit.DisplayColumns);
+    private readonly ToolStripMenuItem wrapDisplayButton = new("折り返し表示") { Name = "WrapDisplay", CheckOnClick = true, Checked = true };
+    private DisplayWrapOptions displayWrapOptions = new(Enabled: true, Unit: WrapUnit.DisplayColumns);
     private readonly List<string> recentDefinitionFiles = [];
     private readonly List<string> recentDataFiles = [];
     private readonly List<FieldDefinition> fields = [];
@@ -82,7 +82,7 @@ public sealed partial class MainForm : Form
     private DataEncodingProfile currentDataEncodingProfile = DataEncodingProfile.ShiftJis;
     private NationalTextEncoding currentNationalTextEncoding = NationalTextEncoding.ShiftJis;
     private Encoding TextDataEncoding => JapaneseEncodings.ForData(currentDataEncodingProfile);
-    private GridLayout layout = GridLayout.FieldRows;
+    private GridLayout layout = GridLayout.RecordRows;
     private bool isRefreshingGrid;
     private Font? displayFont;
     private bool hasUnsavedChanges;
@@ -116,6 +116,7 @@ public sealed partial class MainForm : Form
         MainMenuStrip = menuStrip;
         BuildGrid();
         ApplyDisplayFont();
+        UpdateLayoutButtons();
 
         statusLabel.Spring = true;
         statusLabel.TextAlign = ContentAlignment.MiddleLeft;
@@ -189,28 +190,28 @@ public sealed partial class MainForm : Form
 
         panel.Controls.Add(CreatePathLabel("定義ファイル"), 0, 0);
         panel.Controls.Add(definitionPathTextBox, 1, 0);
-        var reloadDefinitionButton = new Button
+        var openDefinitionButton = new Button
         {
-            Name = "ReloadDefinition",
-            Text = "定義を再読み込み",
+            Name = "OpenDefinitionFile",
+            Text = "定義を開く...",
             Dock = DockStyle.Fill,
             Margin = new Padding(6, 0, 0, 0),
             UseVisualStyleBackColor = true
         };
-        reloadDefinitionButton.Click += (_, _) => ReloadDefinition();
-        panel.Controls.Add(reloadDefinitionButton, 2, 0);
+        openDefinitionButton.Click += (_, _) => OpenDefinition();
+        panel.Controls.Add(openDefinitionButton, 2, 0);
         panel.Controls.Add(CreatePathLabel("データファイル"), 0, 1);
         panel.Controls.Add(dataPathTextBox, 1, 1);
-        var reloadButton = new Button
+        var openDataButton = new Button
         {
-            Name = "ReloadFiles",
-            Text = "全体再読込 (F5)",
+            Name = "OpenDataFile",
+            Text = "データを開く...",
             Dock = DockStyle.Fill,
             Margin = new Padding(6, 0, 0, 0),
             UseVisualStyleBackColor = true
         };
-        reloadButton.Click += (_, _) => ReloadCurrentFiles();
-        panel.Controls.Add(reloadButton, 2, 1);
+        openDataButton.Click += (_, _) => OpenData();
+        panel.Controls.Add(openDataButton, 2, 1);
         panel.Controls.Add(CreatePathLabel("レコード区切り"), 0, 2);
         panel.Controls.Add(separatorModeTextBox, 1, 2);
         panel.SetColumnSpan(separatorModeTextBox, 2);
@@ -462,6 +463,7 @@ public sealed partial class MainForm : Form
         menuStrip.Items.Add(CreateMenu("定義",
             CreateMenuItem("定義作成...", (_, _) => CreateDefinition(editCurrent: false)),
             CreateMenuItem("定義修正...", (_, _) => CreateDefinition(editCurrent: true)),
+            new ToolStripMenuItem("定義を再読み込み", null, (_, _) => ReloadDefinition()) { Name = "ReloadDefinitionMenu" },
             saveInferredDefinitionMenu,
             saveCurrentDefinitionMenu,
             BuildDefinitionEncodingMenu()));

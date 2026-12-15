@@ -26,6 +26,17 @@ internal static partial class Program
         try
         {
             var repo = Path.GetFullPath(args[0]);
+            if (args.Length == 2 && args[1] == "--test-main-defaults")
+            {
+                RunMainWindowDefaultsTests(repo);
+                RunDisplayColumnWrapTests(repo);
+                RunDisplayWrapTests(repo);
+                RunHeaderRowsTests(repo);
+                RunUnsavedAndSettingsTests(repo);
+                RunFixedPaddingWrapTests();
+                Console.WriteLine($"PASS: {passed} tests");
+                return 0;
+            }
             if (args.Length == 2 && args[1] == "--test-display-columns")
             {
                 RunDisplayColumnWrapTests(repo);
@@ -239,6 +250,7 @@ internal static partial class Program
             RunUnsavedAndSettingsTests(repo);
             RunJapaneseEncodingTests(repo);
             RunCsvHeaderTests(repo);
+            RunMainWindowDefaultsTests(repo);
             RunDisplayColumnWrapTests(repo);
             RunDisplayWrapTests(repo);
             RunFixedPaddingWrapTests();

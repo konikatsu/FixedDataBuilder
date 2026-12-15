@@ -51,15 +51,16 @@ internal static partial class Program
                 Equal("000009", CsvDataReader.Read(input.Data, Get<List<FieldDefinition>>(form, "fields"))[0][0]);
             }
         });
-        Test("Definition reload button is visible and does not act without a definition file", () =>
+        Test("Definition reload menu does not act without a definition file", () =>
         {
             using var form = new MainForm();
             form.ShowInTaskbar = false;
             form.StartPosition = FormStartPosition.Manual;
             form.Location = new Point(-30000, -30000);
             form.Show();
-            var button = Descendants(form).OfType<Button>().Single(item => item.Name == "ReloadDefinition");
-            button.PerformClick();
+            var definitionMenu = form.MainMenuStrip!.Items.OfType<ToolStripMenuItem>().Single(item => item.Text == "定義");
+            Equal(true, definitionMenu.DropDownItems.OfType<ToolStripMenuItem>().Any(item => item.Name == "ReloadDefinitionMenu"));
+            Invoke(form, "ReloadDefinition");
             Equal(true, Get<ToolStripStatusLabel>(form, "statusLabel").Text!.Contains("先に定義ファイル"));
             Equal(0, Get<List<FieldDefinition>>(form, "fields").Count);
         });

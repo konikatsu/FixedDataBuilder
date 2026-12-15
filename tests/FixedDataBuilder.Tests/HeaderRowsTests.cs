@@ -4,15 +4,17 @@ internal static partial class Program
 {
     private static void RunHeaderRowsTests(string repo)
     {
-        Test("Visible reload button works before opening files and encoding help remains visible in save modes", () =>
+        Test("Open buttons exist and reload remains available before opening files", () =>
         {
             using var form = new MainForm();
             form.ShowInTaskbar = false;
             form.StartPosition = FormStartPosition.Manual;
             form.Location = new Point(-30000, -30000);
             form.Show();
-            var reload = Descendants(form).OfType<Button>().Single(button => button.Name == "ReloadFiles");
-            reload.PerformClick();
+            Equal(true, Descendants(form).OfType<Button>().Single(button => button.Name == "OpenDefinitionFile").Visible);
+            Equal(true, Descendants(form).OfType<Button>().Single(button => button.Name == "OpenDataFile").Visible);
+            Equal(false, Descendants(form).OfType<Button>().Any(button => button.Name is "ReloadFiles" or "ReloadDefinition"));
+            Invoke(form, "ReloadCurrentFiles");
             Equal(0, Get<List<List<string>>>(form, "records").Count);
             Equal(true, Get<ToolStripStatusLabel>(form, "statusLabel").Text?.Contains("再読み込みするファイルがありません") == true);
             foreach (var format in new[] { DataFileFormat.FixedLength, DataFileFormat.Csv })

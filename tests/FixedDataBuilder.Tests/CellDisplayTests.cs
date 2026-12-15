@@ -146,6 +146,8 @@ internal static partial class Program
     private static MainForm CreateCellDisplayForm(bool recordRows)
     {
         var form = new MainForm();
+        // This fixture exercises both layouts from a known, unwrapped state.
+        Invoke(form, "ApplyDisplayWrapOptions", new DisplayWrapOptions(false, Unit: WrapUnit.DisplayColumns));
         Get<List<FieldDefinition>>(form, "fields").AddRange([
             new("識別番号", FieldDataType.HalfWidthText, 22, "X(22)"),
             new("番号", FieldDataType.HalfWidthText, 15, "X(15)"),
@@ -157,8 +159,8 @@ internal static partial class Program
             new() { "3234567890123456789012", "323456789012345", "3234567890", "03" },
             new() { "4234567890123456789012", "423456789012345", "4234567890", "04" },
             new() { "123       9012", "123", "123", "05" }]);
-        if (recordRows) Get<ToolStripMenuItem>(form, "recordRowsButton").PerformClick();
-        else Invoke(form, "RefreshGrid");
+        if (recordRows) Invoke(form, "RefreshGrid");
+        else Get<ToolStripMenuItem>(form, "fieldRowsButton").PerformClick();
         form.ShowInTaskbar = false;
         form.StartPosition = FormStartPosition.Manual;
         form.Location = new Point(-30000, -30000);
