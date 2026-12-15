@@ -84,6 +84,54 @@ internal static partial class Program
             Equal(CsvTextEncoding.Utf8, Get<CsvTextEncoding>(form, "currentCsvEncoding"));
             Equal("識別", Get<List<FieldDefinition>>(form, "fields")[0].Name);
         });
+        Test("Cancelling a 281 to 23 column switch preserves both files and the active definition", () =>
+        {
+            var original = Path.Combine(temporaryDirectory, "original.csv");
+            void WriteColumns(string path, int count) => DefinitionCsvWriter.Write(path,
+                Enumerable.Range(1, count).Select(i => new DefinitionCsvRow($"項目{i}", "X(3)", "")).ToArray());
+            WriteColumns(original, 281);
+            WriteColumns(definition, 23);
+            File.WriteAllText(source, string.Join(",", Enumerable.Repeat("001", 281)), new UTF8Encoding(false));
+            var bytes = File.ReadAllBytes(source);
+            using var form = new MainForm(["--definition", original, "--data", source, "--format", "csv"]);
+            WithDialog("定義の切り替え", DialogResult.Cancel, () =>
+                Equal(false, Invoke(form, "LoadDefinitionFromPath", definition, "loaded")), dialog =>
+                Equal(DialogResult.Cancel, dialog.AcceptButton?.DialogResult));
+            Equal(original, Invoke(form, "GetCurrentDefinitionPath"));
+            Equal(source, Invoke(form, "GetCurrentDataPath"));
+            Equal("001", Get<List<List<string>>>(form, "records")[0][280]);
+            WithDialog("定義の切り替え", DialogResult.OK, () =>
+                Equal(true, Invoke(form, "LoadDefinitionFromPath", definition, "loaded")));
+            Equal(definition, Invoke(form, "GetCurrentDefinitionPath"));
+            Equal("", Invoke(form, "GetCurrentDataPath"));
+            Equal(null, Get<string?>(form, "saveDataPath"));
+            var blank = Get<List<List<string>>>(form, "records").Single();
+            Equal(23, blank.Count);
+            Equal(true, blank.All(string.IsNullOrEmpty));
+            Equal(true, bytes.SequenceEqual(File.ReadAllBytes(source)));
+        });
+        Test("Cancelling the unsaved prompt after choosing clear leaves edited CSV data intact", () =>
+        {
+            using var form = OpenCsv();
+            DefinitionCsvWriter.Write(definition, [new("新規", "X(1)")]);
+            Get<List<List<string>>>(form, "records")[0][0] = "009";
+            Invoke(form, "SetUnsavedChanges", true);
+            WithDialog("未保存の変更", DialogResult.Cancel, () =>
+                WithDialog("定義の切り替え", DialogResult.OK, () =>
+                    Equal(false, Invoke(form, "LoadDefinitionFromPath", definition, "loaded"))));
+            Equal("009", Get<List<List<string>>>(form, "records")[0][0]);
+            Equal(true, Get<bool>(form, "hasUnsavedChanges"));
+            Equal(true, Get<bool>(form, "hasInferredCsvDefinition"));
+            Equal(source, Get<string?>(form, "saveDataPath"));
+        });
+        Test("Opening a compatible definition keeps the data in column order", () =>
+        {
+            using var form = OpenCsv();
+            DefinitionCsvWriter.Write(definition, [new("番号", "X(3)"), new("場所", "X(20)")]);
+            Equal(true, Invoke(form, "LoadDefinitionFromPath", definition, "loaded"));
+            Equal(" 東京 ", Get<List<List<string>>>(form, "records")[0][1]);
+            Equal(source, Get<string?>(form, "saveDataPath"));
+        });
         Test("A definition with mismatched physical columns is rejected without truncating data", () =>
         {
             using var form = OpenCsv(); var old = Get<List<FieldDefinition>>(form, "fields").ToArray();

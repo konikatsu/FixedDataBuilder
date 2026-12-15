@@ -104,7 +104,7 @@ public sealed partial class MainForm
 
     private bool LoadDefinitionFromPathCore(string path, string statusMessage, bool preserveData)
     {
-        if (!ConfirmDefinitionReplacement("定義を開く")) return false;
+        if (!grid.EndEdit() || !ConfirmDefinitionReplacement("定義を開く")) return false;
         // Replacing the definition over existing data is an ordinal application, not a data reload.
         var keepValues = preserveData && pendingDataPath is null && fields.Count > 0 && records.Count > 0
             && (hasUnsavedChanges || !string.IsNullOrWhiteSpace(GetCurrentDataPath()));
@@ -128,10 +128,20 @@ public sealed partial class MainForm
             }
             if (keepValues)
             {
-                ApplyDefinitionPreservingValues(path, loadedFields, loadedEncoding);
-                RememberCsvInferenceHistory(recentDefinitionFiles, path);
-                SetStatus(statusMessage + " データは項目順で保持しています。");
-                return true;
+                var dataColumns = fields.Count(field => !field.IsRedefines);
+                var definitionColumns = loadedFields.Count(field => !field.IsRedefines);
+                if (dataColumns == definitionColumns)
+                {
+                    ApplyDefinitionPreservingValues(path, loadedFields, loadedEncoding);
+                    RememberCsvInferenceHistory(recentDefinitionFiles, path);
+                    SetStatus(statusMessage + " データは項目順で保持しています。");
+                    return true;
+                }
+
+                using var dialog = new DefinitionSwitchForm(dataColumns, definitionColumns);
+                if (dialog.ShowDialog(this) != DialogResult.OK || !ConfirmDiscardChanges("定義を切り替え"))
+                    return false;
+                statusMessage = "データをクリアして新しい定義を開きました。「データを開く...」でファイルを選択してください。";
             }
             // A blank/new document keeps the existing definition-first workflow.
             currentDataFileFormat = DataFileFormat.FixedLength;
@@ -142,6 +152,7 @@ public sealed partial class MainForm
             ApplyDefinition(path, loadedFields, loadedEncoding);
             ClearPathText(dataPathTextBox);
             saveDataPath = null;
+            singleRecordIndex = 0;
             records.Clear();
             records.Add(CreateEmptyRecord());
             RememberCsvInferenceHistory(recentDefinitionFiles, path);
