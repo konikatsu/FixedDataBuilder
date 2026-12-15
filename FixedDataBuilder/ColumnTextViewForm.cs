@@ -1,6 +1,6 @@
 namespace FixedDataBuilder;
 
-public sealed class ColumnTextViewForm : Form
+public sealed partial class ColumnTextViewForm : Form
 {
     private const int DefaultFontSize = 10;
     private const int PaneGap = 2;
@@ -49,13 +49,16 @@ public sealed class ColumnTextViewForm : Form
         Size = new Size(1280, 820);
         MinimumSize = new Size(760, 440);
         columnsPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var fileBar = new TableLayoutPanel { Dock = DockStyle.Top, Height = 34, ColumnCount = 3, Padding = new Padding(4) };
+        var fileBar = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 5, Padding = new Padding(4) };
         fileBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        fileBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100));
-        fileBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100));
-        var open = new Button { Name = "OpenColumnFile", Text = "ファイルを開く...", Dock = DockStyle.Fill };
-        var reload = new Button { Name = "ReloadColumnFile", Text = "再読み込み", Dock = DockStyle.Fill };
+        for (var i = 0; i < 4; i++) fileBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        var open = new Button { Name = "OpenColumnFile", Text = "ファイルを開く...", AutoSize = true };
+        var reload = new Button { Name = "ReloadColumnFile", Text = "再読み込み", AutoSize = true };
         fileBar.Controls.Add(pathBox, 0, 0); fileBar.Controls.Add(open, 1, 0); fileBar.Controls.Add(reload, 2, 0);
+        fileBar.Controls.Add(copyPage, 3, 0);
+        fileBar.Controls.Add(savePages, 4, 0);
+        copyPage.Click += (_, _) => CapturePages(copy: true);
+        savePages.Click += (_, _) => CapturePages(copy: false);
         var tools = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(4), WrapContents = true };
         var chooseFont = new Button { Name = "ChooseColumnFont", Text = "フォント...", AutoSize = true };
         Label Caption(string text) => new() { Text = text, AutoSize = true, Margin = new Padding(6, 7, 2, 0) };
@@ -245,6 +248,7 @@ public sealed class ColumnTextViewForm : Form
         }
         columnsPanel.Enabled = false;
         layoutPending = true;
+        copyPage.Enabled = savePages.Enabled = false;
         searchBox.Enabled = false;
         previous.Enabled = next.Enabled = pageNumber.Enabled = findNext.Enabled = findPrevious.Enabled = false;
         foreach (var pane in panes) pane.RowCount = 0;
@@ -455,6 +459,7 @@ public sealed class ColumnTextViewForm : Form
         {
             pageNumber.Maximum = pageMap.Count; pageNumber.Value = pageIndex + 1;
             pageNumber.Enabled = count > 0;
+            copyPage.Enabled = savePages.Enabled = count > 0 && !layoutPending;
             pageCount.Text = $"/ {pageMap.Count} ページ";
             previous.Enabled = count > 0 && pageIndex > 0;
             next.Enabled = count > 0 && pageIndex + 1 < pageMap.Count;

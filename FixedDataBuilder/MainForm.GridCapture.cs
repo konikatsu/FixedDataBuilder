@@ -157,7 +157,7 @@ public sealed partial class MainForm
         }
     }
 
-    private static void WriteGridCaptureImage(Bitmap bitmap, string path)
+    internal static void WriteGridCaptureImage(Bitmap bitmap, string path)
     {
         var partial = path + "." + Guid.NewGuid().ToString("N") + ".partial";
         try

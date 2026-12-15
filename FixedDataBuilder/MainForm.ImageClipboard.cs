@@ -121,7 +121,7 @@ public sealed partial class MainForm
         catch { bitmap.Dispose(); throw; }
     }
 
-    private static Task WriteClipboardImageAsync(Image bitmap, Action<Image> writeImage)
+    internal static Task WriteClipboardImageAsync(Image bitmap, Action<Image> writeImage)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>

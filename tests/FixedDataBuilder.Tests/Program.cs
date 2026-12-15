@@ -26,6 +26,15 @@ internal static partial class Program
         try
         {
             var repo = Path.GetFullPath(args[0]);
+            if (args.Length == 2 && args[1] == "--test-column-capture")
+            {
+                RunColumnCaptureTests();
+                RunColumnViewTests();
+                RunColumnSearchTests();
+                RunColumnLifecycleTests();
+                Console.WriteLine($"PASS: {passed} tests");
+                return 0;
+            }
             if (args.Length == 2 && args[1] == "--test-definition-switch")
             {
                 RunFlexibleDefinitionTests(repo);
@@ -248,6 +257,7 @@ internal static partial class Program
             RunLiveCommentReviewTests(repo);
             RunComparisonSetTests(repo);
             RunDirectComparisonTests(repo);
+            RunColumnCaptureTests();
             RunColumnViewTests();
             RunColumnSearchTests();
             RunColumnLifecycleTests();
