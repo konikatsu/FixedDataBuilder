@@ -150,6 +150,7 @@ internal static partial class Program
             var cols = GridCapturePagination.Paginate(grid.Columns.Cast<DataGridViewColumn>().Select(c => new GridCaptureBand(c.Index, c.Width, false)).ToArray(), 1200)[0];
             var rowPage = GridCapturePagination.Paginate(Enumerable.Range(0, grid.RowCount).Select(i => new GridCaptureBand(i, grid.Rows[i].Height, false)).ToArray(), 1000)[0];
             using var bitmap = ((Task<Bitmap>)Invoke(form, "RenderCaptureAsync", cols, rowPage, "test", CancellationToken.None, null)!).GetAwaiter().GetResult();
+            AssertCaptureFrame(bitmap);
             var yellowFound = false;
             for (var y = 0; y < bitmap.Height && !yellowFound; y++)
                 for (var x = 0; x < bitmap.Width; x++) if (bitmap.GetPixel(x, y).ToArgb() == Color.FromArgb(255, 250, 205).ToArgb()) { yellowFound = true; break; }

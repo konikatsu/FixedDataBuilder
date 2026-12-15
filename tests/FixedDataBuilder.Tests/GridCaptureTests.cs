@@ -4,6 +4,18 @@ using FixedDataBuilder;
 
 internal static partial class Program
 {
+    private static void AssertCaptureFrame(Bitmap image)
+    {
+        var right = image.Width - 1;
+        var bottom = image.Height - 1;
+        foreach (var x in new[] { 0, right / 2, right })
+        foreach (var y in new[] { 0, bottom / 2, bottom })
+            if (x == 0 || x == right || y == 0 || y == bottom)
+                Equal(Color.DimGray.ToArgb(), image.GetPixel(x, y).ToArgb());
+        Equal(Color.White.ToArgb(), image.GetPixel(1, bottom / 2).ToArgb());
+        Equal(Color.White.ToArgb(), image.GetPixel(right - 1, bottom / 2).ToArgb());
+    }
+
     private static void RunGridCaptureTests(string repo)
     {
         Test("Saved capture pages can be chosen and copied individually", () =>
@@ -89,8 +101,8 @@ internal static partial class Program
             foreach (var y in rows)
             foreach (var x in columns)
             {
-                var width = Math.Max(640, x.Length);
-                var height = y.Length + 126;
+                var width = Math.Max(640, x.Length + 8);
+                var height = y.Length + 134;
                 Equal(true, height <= GridCaptureImageLayout.MaximumDimension);
                 Equal(true, (long)width * height <= GridCaptureImageLayout.MaximumPixels);
             }
@@ -205,6 +217,7 @@ internal static partial class Program
                     var path = Path.Combine(folder, page.GetProperty("file").GetString()!);
                     Equal(page.GetProperty("sha256").GetString(), Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));
                     using var image = new Bitmap(path);
+                    AssertCaptureFrame(image);
                     Equal(true, image.Width > 0 && image.Height > 126);
                 }
                 Equal(cell, grid.CurrentCell);

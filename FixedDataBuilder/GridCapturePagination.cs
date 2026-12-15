@@ -1,7 +1,11 @@
 namespace FixedDataBuilder;
 
 public sealed record GridCaptureBand(int Index, int Length, bool Repeat);
-public sealed record GridCaptureSlice(int Index, int Offset, int Length, int Position, int FullLength, bool Repeated);
+public sealed record GridCaptureSlice(int Index, int Offset, int Length, int Position, int FullLength, bool Repeated)
+{
+    internal Rectangle CaptureBounds(GridCaptureSlice row, int headerHeight) =>
+        new(GridCaptureImageLayout.Inset + Position, GridCaptureImageLayout.Inset + headerHeight + row.Position, Length, row.Length);
+}
 public sealed record GridCaptureAxisPage(IReadOnlyList<GridCaptureSlice> Slices, int Length);
 
 public static class GridCapturePagination

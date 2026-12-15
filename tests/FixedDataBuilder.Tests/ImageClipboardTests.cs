@@ -23,7 +23,8 @@ internal static partial class Program
             Invoke(form, "CopyAllGridImageWith", new Action<Image>(image => captured = new Bitmap(image)));
             using var copied = captured!;
             Equal(expected.Size, copied.Size);
-            for (var y = 100; y < copied.Height - 26; y += 3)
+            AssertCaptureFrame(copied);
+            for (var y = 104; y < copied.Height - 30; y += 3)
             for (var x = 0; x < copied.Width; x += 3)
                 Equal(expected.GetPixel(x, y), copied.GetPixel(x, y));
             Equal(true, Get<ToolStripMenuItem>(form, "fieldRowsButton").Checked);
@@ -98,7 +99,7 @@ internal static partial class Program
         {
             var image = GridCaptureImageLayout.Create([new(-1, 40, true), new(0, 120, true), new(1, 300, false), new(2, 300, false)],
                 [new(-1, 30, true), new(0, 40, true), new(1, 120, false), new(2, 180, false)], 126);
-            Equal(new Size(760, 496), image.ImageSize);
+            Equal(new Size(768, 504), image.ImageSize);
             Equal("-1,0,1,2", string.Join(',', image.Columns.Slices.Select(slice => slice.Index)));
             Equal("-1,0,1,2", string.Join(',', image.Rows.Slices.Select(slice => slice.Index)));
             Equal(true, image.Columns.Slices.Concat(image.Rows.Slices).All(slice => slice.Offset == 0 && slice.Length == slice.FullLength && !slice.Repeated));
@@ -107,12 +108,12 @@ internal static partial class Program
         });
         Test("Clipboard image sizing guards dimensions, pixel area and malformed bands before allocation", () =>
         {
-            Equal(32767, GridCaptureImageLayout.Create([new(0, 32767, false)], [new(0, 1, false)], 126).ImageSize.Width);
-            Equal(32767, GridCaptureImageLayout.Create([new(0, 1, false)], [new(0, 32641, false)], 126).ImageSize.Height);
-            Equal(new Size(8000, 4000), GridCaptureImageLayout.Create([new(0, 8000, false)], [new(0, 3874, false)], 126).ImageSize);
-            Throws<InvalidOperationException>(() => GridCaptureImageLayout.Create([new(0, 32768, false)], [new(0, 1, false)], 126));
-            Throws<InvalidOperationException>(() => GridCaptureImageLayout.Create([new(0, 1, false)], [new(0, 32642, false)], 126));
-            Throws<InvalidOperationException>(() => GridCaptureImageLayout.Create([new(0, 8000, false)], [new(0, 3875, false)], 126));
+            Equal(32767, GridCaptureImageLayout.Create([new(0, 32759, false)], [new(0, 1, false)], 126).ImageSize.Width);
+            Equal(32767, GridCaptureImageLayout.Create([new(0, 1, false)], [new(0, 32633, false)], 126).ImageSize.Height);
+            Equal(new Size(8000, 4000), GridCaptureImageLayout.Create([new(0, 7992, false)], [new(0, 3866, false)], 126).ImageSize);
+            Throws<InvalidOperationException>(() => GridCaptureImageLayout.Create([new(0, 32760, false)], [new(0, 1, false)], 126));
+            Throws<InvalidOperationException>(() => GridCaptureImageLayout.Create([new(0, 1, false)], [new(0, 32634, false)], 126));
+            Throws<InvalidOperationException>(() => GridCaptureImageLayout.Create([new(0, 7992, false)], [new(0, 3867, false)], 126));
             Throws<InvalidOperationException>(() => GridCaptureImageLayout.Create([new(0, int.MaxValue, false), new(1, int.MaxValue, false)], [new(0, int.MaxValue, false)], 126));
             Throws<ArgumentException>(() => GridCaptureImageLayout.Create([], [new(0, 10, false)], 126));
             Throws<ArgumentException>(() => GridCaptureImageLayout.Create([new(0, 0, false)], [new(0, 10, false)], 126));
@@ -156,7 +157,7 @@ internal static partial class Program
                         new Rectangle(Point.Empty, expected.Size), new Rectangle(Point.Empty, expected.Size));
                 for (var y = 0; y < expected.Height; y++)
                 for (var x = 0; x < expected.Width; x++)
-                    Equal(expected.GetPixel(x, y), copied.GetPixel(lastColumn.Position + x, 100 + lastRow.Position + y));
+                    Equal(expected.GetPixel(x, y), copied.GetPixel(4 + lastColumn.Position + x, 104 + lastRow.Position + y));
                 Equal(cell, grid.CurrentCell);
                 Equal(row, grid.FirstDisplayedScrollingRowIndex);
                 Equal(offset, grid.HorizontalScrollingOffset);

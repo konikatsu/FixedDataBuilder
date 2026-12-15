@@ -50,9 +50,8 @@ public sealed partial class MultiRecordViewForm
         try
         {
             var (columns, rows) = CaptureBands();
-            var columnPages = GridCapturePagination.Paginate(columns, Math.Clamp(grid.ClientSize.Width - SystemInformation.VerticalScrollBarWidth, 256, 4096));
-            var widest = Math.Max(640, columnPages.Max(page => page.Length));
-            var rowLimit = Math.Max(256, (int)Math.Min(GridCaptureImageLayout.MaximumDimension - CaptureHeaderHeight, GridCaptureImageLayout.MaximumPixels / widest - CaptureHeaderHeight));
+            var columnPages = GridCapturePagination.Paginate(columns, Math.Clamp(grid.ClientSize.Width - SystemInformation.VerticalScrollBarWidth, 256, 4096 - 2 * GridCaptureImageLayout.Inset));
+            var rowLimit = GridCaptureImageLayout.RowLimit(columnPages.Max(page => page.Length), CaptureHeaderHeight);
             var rowPages = GridCapturePagination.Paginate(rows, rowLimit);
             var count = checked(columnPages.Count * rowPages.Count);
             if (count > 10000) throw new InvalidOperationException("画像が10,000枚を超えます。表示範囲を見直してください。");
@@ -93,23 +92,23 @@ public sealed partial class MultiRecordViewForm
     private async Task<Bitmap> RenderCaptureAsync(GridCaptureAxisPage columns, GridCaptureAxisPage rowPage, string label,
         CancellationToken cancellation, Action<int>? report)
     {
-        var bitmap = new Bitmap(Math.Max(640, columns.Length), rowPage.Length + CaptureHeaderHeight, PixelFormat.Format32bppArgb);
+        const int inset = GridCaptureImageLayout.Inset;
+        var bitmap = GridCaptureImageLayout.CreateCanvas(columns.Length, rowPage.Length, CaptureHeaderHeight, grid.DeviceDpi);
         try
         {
-            bitmap.SetResolution(grid.DeviceDpi, grid.DeviceDpi);
-            using var graphics = Graphics.FromImage(bitmap); graphics.Clear(Color.White);
+            using var graphics = Graphics.FromImage(bitmap);
             var flags = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
-            TextRenderer.DrawText(graphics, Text + " / " + label, Font, new Rectangle(4, 1, bitmap.Width - 8, 20), Color.Black, flags);
-            TextRenderer.DrawText(graphics, "定義: " + definitionPath.Text, Font, new Rectangle(4, 21, bitmap.Width - 8, 20), Color.Black, flags);
-            TextRenderer.DrawText(graphics, "データ: " + dataPath.Text, Font, new Rectangle(4, 41, bitmap.Width - 8, 20), Color.Black, flags);
+            TextRenderer.DrawText(graphics, Text + " / " + label, Font, new Rectangle(inset, inset + 1, bitmap.Width - 2 * inset, 20), Color.Black, flags);
+            TextRenderer.DrawText(graphics, "定義: " + definitionPath.Text, Font, new Rectangle(inset, inset + 21, bitmap.Width - 2 * inset, 20), Color.Black, flags);
+            TextRenderer.DrawText(graphics, "データ: " + dataPath.Text, Font, new Rectangle(inset, inset + 41, bitmap.Width - 2 * inset, 20), Color.Black, flags);
             var completed = 0;
             foreach (var row in rowPage.Slices)
             {
                 cancellation.ThrowIfCancellationRequested();
                 foreach (var column in columns.Slices)
                 {
-                    var bounds = new Rectangle(column.Position - column.Offset, CaptureHeaderHeight + row.Position - row.Offset, column.FullLength, row.FullLength);
-                    var clip = new Rectangle(column.Position, CaptureHeaderHeight + row.Position, column.Length, row.Length);
+                    var clip = column.CaptureBounds(row, CaptureHeaderHeight);
+                    var bounds = new Rectangle(clip.X - column.Offset, clip.Y - row.Offset, column.FullLength, row.FullLength);
                     var cell = grid[column.Index, row.Index];
                     var style = cell.InheritedStyle.Clone(); ApplyRowStyle(row.Index, column.Index, style);
                     var args = new DataGridViewCellPaintingEventArgs(grid, graphics, clip, bounds, row.Index, column.Index,

@@ -37,16 +37,14 @@ public sealed partial class MainForm
     {
         var (columns, rows) = BuildGridCaptureBands();
         var columnPages = GridCapturePagination.Paginate(columns,
-            Math.Clamp(grid.ClientSize.Width - SystemInformation.VerticalScrollBarWidth, 64, 4096));
+            Math.Clamp(grid.ClientSize.Width - SystemInformation.VerticalScrollBarWidth, 64, 4096 - 2 * GridCaptureImageLayout.Inset));
         var screenRowHeight = Math.Clamp(grid.ClientSize.Height - SystemInformation.HorizontalScrollBarHeight, 64, 4096);
         var screenRowPages = GridCapturePagination.Paginate(rows, screenRowHeight);
         var rowPages = screenRowPages;
         if (columnPages.Count > 1 || screenRowPages.Count > 1)
         {
-            var widestImage = Math.Max(640, columnPages.Max(page => page.Length));
-            var maxHeightByPixels = GridCaptureImageLayout.MaximumPixels / widestImage;
-            var rowHeightLimit = (int)Math.Min(GridCaptureImageLayout.MaximumDimension, maxHeightByPixels)
-                - CaptureBannerHeight - CaptureFooterHeight;
+            var rowHeightLimit = GridCaptureImageLayout.RowLimit(columnPages.Max(page => page.Length),
+                CaptureBannerHeight + CaptureFooterHeight);
             rowPages = GridCapturePagination.Paginate(rows, Math.Max(screenRowHeight, rowHeightLimit));
         }
         var result = new GridCapturePlan(columnPages, rowPages);
@@ -190,12 +188,11 @@ public sealed partial class MainForm
 
     private Bitmap CreateGridCaptureCanvas(GridCaptureAxisPage columns, GridCaptureAxisPage rows, string pageLabel)
     {
-        var bitmap = new Bitmap(Math.Max(640, columns.Length), rows.Length + CaptureBannerHeight + CaptureFooterHeight, PixelFormat.Format32bppArgb);
+        const int inset = GridCaptureImageLayout.Inset;
+        var bitmap = GridCaptureImageLayout.CreateCanvas(columns.Length, rows.Length, CaptureBannerHeight + CaptureFooterHeight, grid.DeviceDpi);
         try
         {
-            bitmap.SetResolution(grid.DeviceDpi, grid.DeviceDpi);
             using var graphics = Graphics.FromImage(bitmap);
-            graphics.Clear(Color.White);
             using var headingFont = new Font(FontFamily.GenericSansSerif, 12f, FontStyle.Regular, GraphicsUnit.Pixel);
             var flags = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis
                 | TextFormatFlags.PreserveGraphicsClipping;
@@ -203,9 +200,9 @@ public sealed partial class MainForm
                 "定義: " + definitionPathTextBox.Text, "データ: " + dataPathTextBox.Text,
                 separatorModeTextBox.Text, pageLabel };
             for (var line = 0; line < headings.Length; line++)
-                TextRenderer.DrawText(graphics, headings[line], headingFont, new Rectangle(4, line * 20, bitmap.Width - 8, 20), Color.Black, flags);
+                TextRenderer.DrawText(graphics, headings[line], headingFont, new Rectangle(inset, inset + line * 20, bitmap.Width - 2 * inset, 20), Color.Black, flags);
             TextRenderer.DrawText(graphics, pageLabel, headingFont,
-                new Rectangle(4, bitmap.Height - CaptureFooterHeight, bitmap.Width - 8, CaptureFooterHeight), Color.DimGray, flags);
+                new Rectangle(inset, bitmap.Height - inset - CaptureFooterHeight, bitmap.Width - 2 * inset, CaptureFooterHeight), Color.DimGray, flags);
             return bitmap;
         }
         catch { bitmap.Dispose(); throw; }
@@ -219,9 +216,8 @@ public sealed partial class MainForm
 
     private void PaintGridCaptureSlice(Graphics graphics, GridCaptureSlice column, GridCaptureSlice row)
     {
-        var bounds = new Rectangle(column.Position - column.Offset,
-            CaptureBannerHeight + row.Position - row.Offset, column.FullLength, row.FullLength);
-        var clip = new Rectangle(column.Position, CaptureBannerHeight + row.Position, column.Length, row.Length);
+        var clip = column.CaptureBounds(row, CaptureBannerHeight);
+        var bounds = new Rectangle(clip.X - column.Offset, clip.Y - row.Offset, column.FullLength, row.FullLength);
         var state = graphics.Save();
         try
         {
