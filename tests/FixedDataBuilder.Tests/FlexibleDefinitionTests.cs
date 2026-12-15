@@ -144,7 +144,7 @@ internal static partial class Program
         Test("Live type and length edits retain invalid and overlong values so validation can report them", () =>
         {
             using var form = OpenCsv();
-            Invoke(form, "ApplyEditedDefinition", new[] { new FieldDefinition("短い数字", FieldDataType.PlainNumber, 1, "9(1)"), new FieldDefinition("名称", FieldDataType.Text, 1, "X(1)", Comment: "期待値") });
+            Invoke(form, "ApplyEditedDefinition", (object)new[] { new FieldDefinition("短い数字", FieldDataType.PlainNumber, 1, "9(1)"), new FieldDefinition("名称", FieldDataType.Text, 1, "X(1)", Comment: "期待値") });
             Equal("001", Get<List<List<string>>>(form, "records")[0][0]);
             Equal(" 東京 ", Get<List<List<string>>>(form, "records")[0][1]);
             Equal(true, Get<bool>(form, "hasDefinitionEdits"));
@@ -159,7 +159,7 @@ internal static partial class Program
                 using var form = OpenCsv(); var bytes = File.ReadAllBytes(source);
                 var next = new[] { new FieldDefinition("識別", FieldDataType.Text, 6, "X(6)", Comment: "期待値は001"), new FieldDefinition("名称", FieldDataType.Text, 20, "X(20)") };
                 Invoke(form, "SetUnsavedChanges", true);
-                Invoke(form, "ApplyEditedDefinition", next);
+                Invoke(form, "ApplyEditedDefinition", (object)next);
                 Invoke(form, "SaveCurrentDefinitionToPath", saved, encoding);
                 Equal(false, Get<bool>(form, "hasDefinitionEdits"));
                 Equal(true, Get<bool>(form, "hasUnsavedChanges"));
@@ -172,7 +172,7 @@ internal static partial class Program
         Test("A failed live definition save keeps definition dirty and protects the current data file", () =>
         {
             using var form = OpenCsv(); var bytes = File.ReadAllBytes(source);
-            Invoke(form, "ApplyEditedDefinition", Get<List<FieldDefinition>>(form, "fields").ToArray());
+            Invoke(form, "ApplyEditedDefinition", (object)Get<List<FieldDefinition>>(form, "fields").ToArray());
             Throws<TargetInvocationException>(() => Invoke(form, "SaveCurrentDefinitionToPath", source, DefinitionTextEncoding.Utf8));
             Equal(true, Get<bool>(form, "hasDefinitionEdits"));
             Equal(true, bytes.SequenceEqual(File.ReadAllBytes(source)));
@@ -181,7 +181,7 @@ internal static partial class Program
         {
             using var form = OpenCsv();
             var next = new[] { new FieldDefinition("編集名", FieldDataType.Text, 30, "X(30)"), new FieldDefinition("内容", FieldDataType.Text, 40, "X(40)") };
-            Invoke(form, "ApplyEditedDefinition", next);
+            Invoke(form, "ApplyEditedDefinition", (object)next);
             File.WriteAllText(source, "\"002\",\"大阪\"\r\n", new UTF8Encoding(false));
             Invoke(form, "ReloadCurrentFilesCore");
             Equal(true, next.SequenceEqual(Get<List<FieldDefinition>>(form, "fields")));

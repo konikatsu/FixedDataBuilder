@@ -4,9 +4,17 @@
 
 ## ダウンロード
 
-[v1.0.29 軽量版（Windows x64）をダウンロード](https://github.com/konikatsu/FixedDataBuilder/releases/download/v1.0.29/FixedDataBuilder-v1.0.29-win-x64-framework-dependent.zip)
+[v1.0.33 軽量版（Windows x64）をダウンロード](https://github.com/konikatsu/FixedDataBuilder/releases/download/v1.0.33/FixedDataBuilder-v1.0.33-win-x64-framework-dependent.zip)
 
 軽量版は.NETを同梱しません。実行するPCに **.NET 8 Windows Desktop Runtime（x64）** が必要です。SDKは不要です。ZIPを展開し、フォルダー内の `FixedDataBuilder.exe` を起動してください。
+
+### Windows 11 で起動がブロックされる場合
+
+この配布版には電子署名がありません。**「スマート アプリ コントロールがこのアプリをブロックしました」** と表示された場合は、入手元がこのページの公式リリースであることを確認してください。
+
+スマート アプリ コントロール（SAC）をオフにすると、**このPC上のすべてのアプリ**が対象になります。Windowsの更新状況や設定によっては、再びオンにする際にPCのリセットが必要です。管理されているPCでは管理者にご相談ください。
+
+影響を確認したうえでオフにする場合は、**Windows セキュリティ → アプリとブラウザー コントロール → スマート アプリ コントロールの設定 → オフ** を選び、もう一度 `FixedDataBuilder.exe` を起動してください。Microsoft Defender のリアルタイム保護はオンのままにしてください。[Microsoft 公式FAQ](https://support.microsoft.com/ja-jp/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions)
 
 ## データを開く
 
@@ -134,7 +142,7 @@ HEADのデータ行は薄い水色、BODYのデータ行は行番号・区分を
 
 ## 検証状況
 
-v1.0.29は警告0・エラー0でビルドし、ヘッダー・明細表示に関する自動テスト15件に成功しました。全テストは実行していません。
+v1.0.33はWindows 11で起動を確認しました。画像保存・コピー、ヘッダー・明細、定義の切り替え、初期表示・折り返しなどの自動テスト99件に合格しました。全テストは実行していません。
 
 ## 開発
 

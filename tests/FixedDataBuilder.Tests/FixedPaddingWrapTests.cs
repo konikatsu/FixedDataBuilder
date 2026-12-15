@@ -66,6 +66,7 @@ internal static partial class Program
             foreach (var recordRows in new[] { false, true })
             {
                 using var form = CreateNationalPaddingWrapForm(recordRows);
+                Invoke(form, "ApplyDisplayWrapOptions", new DisplayWrapOptions(false, 100, 100));
                 var grid = Get<DataGridView>(form, "grid");
                 var row = recordRows ? (int)Invoke(form, "RecordRowsDataStartIndex")! + 1 : 1;
                 var column = recordRows ? 2 : 3;
