@@ -20,8 +20,8 @@ public sealed partial class VisualComparisonForm : Form
         Size = new Size(1400, 920);
         MinimumSize = new Size(900, 650);
         AutoScaleMode = AutoScaleMode.Font;
-        inputPane = new RecordListPane("入力", dataFont, minimumHeaderCharacters, wrapOptions ?? new());
-        outputPane = new RecordListPane("出力", dataFont, minimumHeaderCharacters, wrapOptions ?? new());
+        inputPane = new RecordListPane("入力", dataFont, minimumHeaderCharacters, wrapOptions ?? new(Unit: WrapUnit.DisplayColumns));
+        outputPane = new RecordListPane("出力", dataFont, minimumHeaderCharacters, wrapOptions ?? new(Unit: WrapUnit.DisplayColumns));
         inputPane.OpenRequested += (_, _) => OpenSide(inputPane);
         outputPane.OpenRequested += (_, _) => OpenSide(outputPane);
         var shell = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Padding = new Padding(8) };

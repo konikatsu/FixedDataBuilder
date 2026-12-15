@@ -64,7 +64,7 @@ public sealed partial class MainForm : Form
     private readonly ToolStripMenuItem fieldRowsButton;
     private readonly ToolStripMenuItem recordRowsButton;
     private readonly ToolStripMenuItem wrapDisplayButton = new("折り返し表示") { Name = "WrapDisplay", CheckOnClick = true };
-    private DisplayWrapOptions displayWrapOptions = new();
+    private DisplayWrapOptions displayWrapOptions = new(Unit: WrapUnit.DisplayColumns);
     private readonly List<string> recentDefinitionFiles = [];
     private readonly List<string> recentDataFiles = [];
     private readonly List<FieldDefinition> fields = [];
@@ -615,10 +615,14 @@ public sealed partial class MainForm : Form
             // Fixed-length padding is visible data too. Short/empty values must
             // use the same byte threshold as the full region being painted.
             // A limited prefix keeps the original value's threshold and omits padding.
-            var shouldWrap = encoding.GetByteCount(truncated ? value : padded) >= displayWrapOptions.ThresholdBytes
+            var length = displayWrapOptions.Unit == WrapUnit.DisplayColumns
+                ? DisplayColumnText.Count(truncated ? value : padded) : encoding.GetByteCount(truncated ? value : padded);
+            var shouldWrap = length >= displayWrapOptions.ThresholdBytes
                 || value.Contains('\r') || value.Contains('\n');
             if (!shouldWrap && !truncated) return null;
-            var lines = (shouldWrap ? ByteTextWrapper.Lines(padded, encoding, displayWrapOptions.LineBytes) : [padded])
+            var lines = (shouldWrap ? displayWrapOptions.Unit == WrapUnit.DisplayColumns
+                    ? DisplayColumnText.Lines(padded, displayWrapOptions.LineBytes)
+                    : ByteTextWrapper.Lines(padded, encoding, displayWrapOptions.LineBytes) : [padded])
                 .Select(part => BuildVisibleTextValue(field, part, 0)).ToArray();
             if (truncated) lines[^1] += "…";
             return lines;

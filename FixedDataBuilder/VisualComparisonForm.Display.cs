@@ -21,8 +21,10 @@ public sealed partial class VisualComparisonForm
                     : JapaneseEncodings.ForData(data.Profile.DataEncoding);
                 var truncated = false;
                 var displayed = wrapOptions.LimitDisplay ? DisplayTextLimiter.Limit(value, wrapOptions.MaxCharacters, out truncated) : value;
-                var shouldWrap = encoding.GetByteCount(value) >= wrapOptions.ThresholdBytes || value.Contains('\r') || value.Contains('\n');
-                var lines = (shouldWrap ? ByteTextWrapper.Lines(displayed, encoding, wrapOptions.LineBytes) : [displayed]).ToArray();
+                var length = wrapOptions.Unit == WrapUnit.DisplayColumns ? DisplayColumnText.Count(value) : encoding.GetByteCount(value);
+                var shouldWrap = length >= wrapOptions.ThresholdBytes || value.Contains('\r') || value.Contains('\n');
+                var lines = (shouldWrap ? wrapOptions.Unit == WrapUnit.DisplayColumns ? DisplayColumnText.Lines(displayed, wrapOptions.LineBytes)
+                    : ByteTextWrapper.Lines(displayed, encoding, wrapOptions.LineBytes) : [displayed]).ToArray();
                 if (truncated) lines[^1] += "…";
                 return lines;
             }
