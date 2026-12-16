@@ -4,7 +4,7 @@
 
 ## ダウンロード
 
-[v1.0.37 軽量版（Windows x64）をダウンロード](https://github.com/konikatsu/FixedDataBuilder/releases/download/v1.0.37/FixedDataBuilder-v1.0.37-win-x64-framework-dependent.zip)
+[v1.0.41 軽量版（Windows x64）をダウンロード](https://github.com/konikatsu/FixedDataBuilder/releases/download/v1.0.41/FixedDataBuilder-v1.0.41-win-x64-framework-dependent.zip)
 
 軽量版は.NETを同梱しません。実行するPCに **.NET 8 Windows Desktop Runtime（x64）** が必要です。SDKは不要です。ZIPを展開し、フォルダー内の `FixedDataBuilder.exe` を起動してください。
 
@@ -156,7 +156,7 @@ HEADのデータ行は薄い水色、BODYのデータ行は行番号・区分を
 
 ## 検証状況
 
-v1.0.37は製品版の起動を確認しました。Excelへの貼り付けを含む関連自動テスト63件に合格しました。
+v1.0.41は製品版の起動を確認しました。ヘッダー・明細表示、定義の切り替え、比較表示、画像出力、Excelへの貼り付けなど、関連自動テスト171件に合格しました。
 
 ## 開発
 
