@@ -97,6 +97,7 @@ public sealed partial class MainForm
         try
         {
             fields[fieldIndex] = fields[fieldIndex] with { Comment = comment };
+            UpdateSelectionSpaceCount();
             hasDefinitionEdits = true;
             hasInferredCsvDefinition = false; // F5 must keep the edited definition rather than infer again.
             definitionSaveSuggestionPath = sourcePath;

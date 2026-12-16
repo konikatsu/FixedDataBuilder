@@ -2881,7 +2881,7 @@ public sealed partial class MainForm : Form
             return;
         }
         var summary = SelectionSpaceSummary.Count(records[record][field], fields[field], IsCsv, TextDataEncoding);
-        selectionSpaceLabel.Text = summary.DisplayText;
+        selectionSpaceLabel.Text = summary.DisplayText + ValueLabels.Description(fields[field].Comment, records[record][field]);
     }
 
     private void ApplyCellValidationStyle(DataGridViewCell cell, FieldDefinition field, string value, Color? validBackColor = null)

@@ -4,6 +4,39 @@ internal static partial class Program
 {
     private static void RunComparisonDisplayTests(string repo)
     {
+        Test("Editing a label updates the selection without changing the CSV value or the comment", () =>
+        {
+            using var form = new MainForm(["--definition", Path.Combine(repo, "samples", "comment-definition.csv"),
+                "--data", Path.Combine(repo, "samples", "comment-data-utf8.csv"), "--csv-header", "present", "--layout", "record"]);
+            Invoke(form, "RestoreRecordFieldSelection", 0, 0);
+            var label = Get<Label>(form, "selectionSpaceLabel");
+            const string comment = "確認用。val={1:別;0001:登録;0001:重複}";
+            var editor = Get<TextBox>(form, "selectedCommentEditor");
+            editor.Text = comment;
+            Equal(true, label.Text.EndsWith("名称: 登録"));
+            Equal("0001", Get<List<List<string>>>(form, "records")[0][0]);
+            Equal(comment, Get<List<FieldDefinition>>(form, "fields")[0].Comment);
+            editor.Text = "eval={0001:別} val={:空;不正;0001:} val={0001:途中";
+            Equal(false, label.Text.Contains("名称:"));
+        });
+        Test("Comparison labels respect leading zeros and retain the original padded value", () =>
+        {
+            var fields = new[] { new FieldDefinition("CODE", FieldDataType.Text, 4) { Comment = "val={1:変更;01:新規}" } };
+            var data = ComparisonDataSet.FromRecords(fields, new[] { new[] { "01  " } }, new(DataFileFormat.Csv));
+            using var form = new VisualComparisonForm(data);
+            Invoke(form, "SetInputDataSet", data);
+            foreach (var input in new[] { true, false })
+            {
+                var pane = VisualPane(form, input);
+                var grid = VisualGrid(pane);
+                var row = Get<int>(pane, "metadataRows");
+                grid.CurrentCell = grid[1, row];
+                Invoke(pane, "UpdateSelection");
+                Equal(true, Get<TextBox>(pane, "selectedValue").Text.Contains("名称: 新規"));
+                Equal("01  　名称: 新規", Invoke(pane, "CellToolTip", row, 1));
+                Equal("01  ", data.Records[0][0]);
+            }
+        });
         Test("Both comparison panes paint half and full-width spaces, retaining review color and ruler", () =>
         {
             var fields = new[] { new FieldDefinition("TEXT", FieldDataType.Text, 80) };

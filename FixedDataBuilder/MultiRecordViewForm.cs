@@ -4,7 +4,7 @@ public sealed partial class MultiRecordViewForm : Form
 {
     private sealed record ViewRow(string Label, string Kind, IReadOnlyList<string> Values, string? Warning = null,
         IReadOnlyList<FieldDefinition>? Fields = null, IReadOnlyDictionary<int, string>? FieldWarnings = null, int? RecordNo = null,
-        string? Details = null, int FieldOffset = 0, string? Marker = null, bool GroupStart = false);
+        string? Details = null, int FieldOffset = 0, string? KindText = null, bool GroupStart = false);
     private readonly TextBox definitionPath = new() { Name = "MultiDefinitionPath", Dock = DockStyle.Fill };
     private readonly TextBox dataPath = new() { Name = "MultiDataPath", Dock = DockStyle.Fill };
     private readonly NumericUpDown kindPosition = new() { Name = "MultiKindPosition", Minimum = 1, Maximum = 1000000, Value = 4, Width = 75 };
@@ -117,7 +117,7 @@ public sealed partial class MultiRecordViewForm : Form
             e.Value = e.ColumnIndex switch
             {
                 0 => row.Kind == "heading" ? "行番号" : row.RecordNo?.ToString() ?? "",
-                1 => row.Marker is null ? row.Label : $"{row.Marker} {row.Label}",
+                1 => row.KindText ?? row.Label,
                 _ => e.ColumnIndex - 2 - row.FieldOffset is var index && index >= 0 && index < row.Values.Count ? row.Values[index] : ""
             };
         };
@@ -131,9 +131,14 @@ public sealed partial class MultiRecordViewForm : Form
         {
             if (e.RowIndex < 0 || e.RowIndex >= rows.Count) return;
             var row = rows[e.RowIndex];
+            if (e.ColumnIndex == 1)
+            {
+                e.ToolTipText = row.Warning ?? row.KindText ?? row.Label;
+                return;
+            }
             var index = e.ColumnIndex - 2 - row.FieldOffset;
             e.ToolTipText = index >= 0 && row.FieldWarnings?.TryGetValue(index, out var issue) == true ? issue : row.Warning ?? (index >= 0 && row.Fields is { } fields && index < fields.Count
-                ? fields[index].Comment : "");
+                ? fields[index].Comment + FieldDescription(row, index) : "");
         };
         grid.CurrentCellChanged += (_, _) =>
         {
@@ -147,7 +152,7 @@ public sealed partial class MultiRecordViewForm : Form
             { selectedComment.Text = ""; return; }
             var field = fields[index];
             var warning = selected.FieldWarnings?.GetValueOrDefault(index);
-            selectedComment.Text = (warning is null ? "" : "⚠ " + warning + "\r\n") + $"{field.Name} / {field.DisplayDefinition} の備考\r\n{field.Comment}";
+            selectedComment.Text = (warning is null ? "" : "⚠ " + warning + "\r\n") + $"{field.Name} / {field.DisplayDefinition}{FieldDescription(selected, index)} の備考\r\n{field.Comment}";
         };
     }
 
@@ -249,6 +254,13 @@ public sealed partial class MultiRecordViewForm : Form
         finally { if (!IsDisposed) load.Enabled = true; }
     }
 
+    private static string FieldDescription(ViewRow row, int index)
+    {
+        if (row.Kind != "value" || row.Fields is null || index >= row.Values.Count) return "";
+        var field = row.Fields[index];
+        return ValueLabels.Description(field.Comment, row.Values[index]);
+    }
+
     private void Populate(MultiRecordDefinition definition, MultiRecordReadResult data)
     {
         loadedDefinition = definition; loadedData = data;
@@ -259,6 +271,13 @@ public sealed partial class MultiRecordViewForm : Form
         {
             '1' => "HEAD", '2' => "BODY", '8' => "TRAILER", '9' => "END", _ => "不明"
         };
+        // A single marker field can describe every layout. The first name for each code wins.
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var kind in definition.Kinds)
+            foreach (var field in definition.ForKind(kind).Where(f => f.Name.Trim() == "レコード区分"))
+                foreach (var pair in ValueLabels.Entries(field.Comment))
+                    names.TryAdd(pair.Key, pair.Value);
+        string DisplayName(char kind) => kind == '?' ? LabelFor(kind) : names.GetValueOrDefault(kind.ToString(), LabelFor(kind));
         int Offset(char kind) => kind == '2' && indentBody.Checked ? 1 : 0;
         void Headings(char kind, bool groupStart, bool initial = false)
         {
@@ -273,7 +292,7 @@ public sealed partial class MultiRecordViewForm : Form
             };
             if (Show(headingMode.SelectedIndex, headingShown))
             {
-                result.Add(new(LabelFor(kind) + " 見出し", "heading", fields.Select(f => f.Name).ToArray(), Fields: fields, FieldOffset: offset));
+                result.Add(new(DisplayName(kind) + " 見出し", "heading", fields.Select(f => f.Name).ToArray(), Fields: fields, FieldOffset: offset));
                 result.Add(new("型", "type", fields.Select(f => f.DisplayDefinition).ToArray(), Fields: fields, FieldOffset: offset));
             }
             if (Show(commentMode.SelectedIndex, commentShown) && fields.Any(f => !string.IsNullOrEmpty(f.Comment)))
@@ -291,14 +310,17 @@ public sealed partial class MultiRecordViewForm : Form
             var fields = kind == '?' ? null : definition.ForKind(kind);
             var values = kind == '?' ? new[] { "不明" } : record.Values;
             var details = kind == '?' ? string.Join(" ", record.Values) : null;
-            result.Add(new(LabelFor(kind), "value", values, record.Warning, fields, record.FieldWarnings, record.FileRow, details, Offset(kind), record.DisplayMarker));
+            result.Add(new(LabelFor(kind), "value", values, record.Warning, fields, record.FieldWarnings, record.FileRow, details, Offset(kind), $"{record.DisplayMarker} {DisplayName(kind)}"));
             if (kind == '1') result[start] = result[start] with { GroupStart = true };
             // Unknown records are warnings, not boundaries between runs of detail rows.
             if (kind != '?') previousKind = kind;
         }
         grid.RowCount = 0; grid.Columns.Clear(); rows = result;
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "RecordNumber", Width = 80, Frozen = true, SortMode = DataGridViewColumnSortMode.NotSortable });
-        grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Kind", Width = 160, Frozen = true, SortMode = DataGridViewColumnSortMode.NotSortable });
+        var kindWidth = names.Count == 0 ? 160 : Math.Clamp(definition.Kinds.Max(kind =>
+            TextRenderer.MeasureText(DisplayName(kind) + " 見出し", grid.Font, Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width + 12), 160, 360);
+        grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Kind", Width = kindWidth, Frozen = true, SortMode = DataGridViewColumnSortMode.NotSortable });
         var count = definition.Kinds.Max(kind => definition.ForKind(kind).Count + Offset(kind));
         for (var i = 0; i < count; i++) grid.Columns.Add(new DataGridViewTextBoxColumn { Name = $"Field{i + 1}", Width = fieldColumnWidths is { } widths && i < widths.Length ? widths[i] : 150, SortMode = DataGridViewColumnSortMode.NotSortable });
         grid.RowCount = rows.Count;

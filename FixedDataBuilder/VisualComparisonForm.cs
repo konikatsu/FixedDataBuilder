@@ -318,8 +318,9 @@ public sealed partial class VisualComparisonForm : Form
             var field = data.Fields[column - 1];
             if (row == rulerRow) return ByteRulerToolTip(column - 1);
             if (row < metadataRows) return $"{field.Name} / {field.DisplayDefinition}\r\n{field.Comment}";
+            var raw = data.Records[row - metadataRows][column - 1];
             return (IsReviewed(row - metadataRows, column - 1) ? "目視確認済み（合否の自動判定ではありません）\r\n" : "")
-                + data.Records[row - metadataRows][column - 1];
+                + raw + ValueLabels.Description(field.Comment, raw);
         }
 
         private void JumpToRecord()
@@ -354,7 +355,7 @@ public sealed partial class VisualComparisonForm : Form
             var raw = data.Records[record][field];
             var definition = data.Fields[field];
             var spaces = LogicalDisplayValue(record, field);
-            selectedValue.Text = $"{Side} 行{record + 1} / No.{field + 1} {definition.Name}　半角空白: {spaces.Count(ch => ch == ' ')} / 全角空白: {spaces.Count(ch => ch == '\u3000')}\r\n読込値: {raw}";
+            selectedValue.Text = $"{Side} 行{record + 1} / No.{field + 1} {definition.Name}　半角空白: {spaces.Count(ch => ch == ' ')} / 全角空白: {spaces.Count(ch => ch == '\u3000')}{ValueLabels.Description(definition.Comment, raw)}\r\n読込値: {raw}";
         }
 
         public readonly record struct Viewport(int Row, int Column, int HorizontalOffset);

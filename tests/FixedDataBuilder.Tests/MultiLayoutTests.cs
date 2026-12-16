@@ -24,6 +24,34 @@ internal static partial class Program
             Equal("1289", string.Concat(extended.WithNationalEncoding(NationalTextEncoding.Utf32).Kinds));
             Equal("12", string.Concat(definition.Kinds));
         });
+        Test("One marker comment names all layouts but cannot legitimize an unknown record", () =>
+        {
+            var csv = Path.Combine(temporaryDirectory, "named-layout.csv");
+            var dat = Path.Combine(temporaryDirectory, "named-layout.dat");
+            File.WriteAllText(csv, File.ReadAllText(extendedPath)
+                .Replace("1, レコード区分,X(1),", "1, レコード区分,X(1),確認。val={1:ヘッダー;2:入金明細;8:集計;9:終了;3:対象外}")
+                .Replace("2,データ,9(4),", "2,データ,9(4),処理。val={1:別コード;0001:新規}"));
+            File.WriteAllText(dat, "1HEAD\r\n20001\r\n3????\r\n20002\r\n82A12\r\n90006\r\n");
+            using var view = new MultiRecordViewForm();
+            Invoke(view, "SetFiles", csv, dat, DefinitionTextEncoding.Auto);
+            CompleteCaptureTask((Task)Invoke(view, "LoadRecordsAsync")!);
+            var grid = Get<DataGridView>(view, "grid");
+            Equal(true, Enumerable.Range(0, grid.RowCount).Any(i => Equals("入金明細 見出し", grid[1, i].Value)));
+            Get<ComboBox>(view, "headingMode").SelectedIndex = 3;
+            Get<ComboBox>(view, "commentMode").SelectedIndex = 3;
+            Equal("1 ヘッダー|2 入金明細|3 不明|2 入金明細|8 集計|9 終了",
+                string.Join("|", Enumerable.Range(0, grid.RowCount).Select(i => grid[1, i].Value)));
+            Equal(true, Get<Label>(view, "status").Text.Contains("警告 1件"));
+            var style = new DataGridViewCellStyle();
+            Invoke(view, "ApplyRowStyle", 0, 1, style);
+            Equal(Color.FromArgb(220, 240, 250), style.BackColor);
+            grid.CurrentCell = grid[4, 1];
+            Equal("0001", grid.CurrentCell.Value);
+            var details = Get<TextBox>(view, "selectedComment");
+            Equal(true, details.Text.Contains("名称: 新規"));
+            grid.CurrentCell = grid[4, 3];
+            Equal(false, details.Text.Contains("名称:"));
+        });
         Test("TRAILER and END remain visible after an invalid marker and an invalid numeric field", () =>
         {
             var path = Path.Combine(temporaryDirectory, "four-kinds.dat");
