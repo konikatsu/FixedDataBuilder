@@ -68,41 +68,72 @@ public static class ExcelCapturePlacement
             }
         }
 
-        var current = ReadTarget(target.Application);
-        if (current != target)
-            throw new InvalidOperationException("Excelの選択先が変わりました。「選択位置を取得」をもう一度押してください。");
-        dynamic excel = target.Application;
-        dynamic sheet = excel.ActiveSheet;
-        if ((bool)sheet.ProtectDrawingObjects)
-            throw new InvalidOperationException("シートが保護されているため、画像を貼り付けられません。");
-        dynamic cell = excel.ActiveCell;
-        dynamic shapes = sheet.Shapes;
-        double startLeft = Convert.ToDouble(cell.Left);
-        double left = startLeft;
-        double top = Convert.ToDouble(cell.Top);
-        double rowHeight = 0;
-        const double gap = 8;
-        var inserted = new List<object>();
+        var batch = new Batch(target, columns);
         try
         {
-            for (var index = 0; index < imagePaths.Count; index++)
-            {
-                if (index > 0 && index % columns == 0)
-                {
-                    left = startLeft;
-                    top += rowHeight + gap;
-                    rowHeight = 0;
-                }
-                // LinkToFile=false and SaveWithDocument=true embed the PNG in the workbook.
-                dynamic shape = shapes.AddPicture(Path.GetFullPath(imagePaths[index]), 0, -1,
-                    (float)left, (float)top, -1f, -1f);
-                inserted.Add(shape);
-                left += Convert.ToDouble(shape.Width) + gap;
-                rowHeight = Math.Max(rowHeight, Convert.ToDouble(shape.Height));
-            }
-            return inserted.Count;
+            foreach (var path in imagePaths) batch.Add(path);
+            return batch.Count;
         }
         catch (Exception ex)
+        {
+            batch.Rollback(ex);
+            throw;
+        }
+    }
+
+    // Excel automation stays on the calling STA. Retain only the shapes needed for rollback.
+    internal sealed class Batch
+    {
+        private readonly ExcelCaptureTarget target;
+        private readonly int columns;
+        private readonly object shapes;
+        private readonly List<object> inserted = new();
+        private readonly double startLeft;
+        private double left, top, rowHeight;
+        public int Count => inserted.Count;
+
+        public Batch(ExcelCaptureTarget target, int columns)
+        {
+            ArgumentNullException.ThrowIfNull(target);
+            if (columns < 1) throw new ArgumentOutOfRangeException(nameof(columns));
+            this.target = target;
+            this.columns = columns;
+            CheckSelection();
+            dynamic excel = target.Application;
+            dynamic sheet = excel.ActiveSheet;
+            if ((bool)sheet.ProtectDrawingObjects)
+                throw new InvalidOperationException("シートが保護されているため、画像を貼り付けられません。");
+            dynamic cell = excel.ActiveCell;
+            shapes = sheet.Shapes;
+            startLeft = left = Convert.ToDouble(cell.Left);
+            top = Convert.ToDouble(cell.Top);
+        }
+
+        private void CheckSelection()
+        {
+            if (ReadTarget(target.Application) != target)
+                throw new InvalidOperationException("Excelの選択先が変わりました。「Excelの選択位置を取得」をもう一度押してください。");
+        }
+
+        public void Add(string path)
+        {
+            CheckSelection();
+            const double gap = 8;
+            if (Count > 0 && Count % columns == 0)
+            {
+                left = startLeft;
+                top += rowHeight + gap;
+                rowHeight = 0;
+            }
+            // LinkToFile=false and SaveWithDocument=true embed the PNG in the workbook.
+            dynamic shape = ((dynamic)shapes).AddPicture(Path.GetFullPath(path), 0, -1,
+                (float)left, (float)top, -1f, -1f);
+            inserted.Add(shape);
+            left += Convert.ToDouble(shape.Width) + gap;
+            rowHeight = Math.Max(rowHeight, Convert.ToDouble(shape.Height));
+        }
+
+        public void Rollback(Exception cause)
         {
             var remaining = 0;
             foreach (dynamic shape in inserted)
@@ -110,9 +141,8 @@ public static class ExcelCapturePlacement
                 try { shape.Delete(); }
                 catch (Exception) { remaining++; }
             }
-            var rollback = remaining == 0 ? "追加済みの画像は取り消しました。"
-                : $"追加済みの画像のうち{remaining}枚を取り消せませんでした。Excelを確認してください。";
-            throw new InvalidOperationException("Excelへ画像を貼り付けられませんでした。" + rollback, ex);
+            if (remaining > 0)
+                throw new InvalidOperationException($"追加済みの画像のうち{remaining}枚を取り消せませんでした。Excelを確認してください。", cause);
         }
     }
 }

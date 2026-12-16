@@ -15,11 +15,13 @@ internal static partial class Program
             using var form = new ColumnTextViewForm { ClientSize = new Size(920, 540) };
             Equal(false, Get<Button>(form, "copyPage").Enabled);
             Equal(false, Get<Button>(form, "savePages").Enabled);
+            Equal(false, Get<Button>(form, "pasteExcel").Enabled);
             form.LoadFile(file);
             ShowColumnViewForTest(form);
             Equal(true, Get<Label>(form, "status").Text.Contains("改行コード: CRLF"));
             Equal(true, Get<Button>(form, "copyPage").Enabled);
             Equal(true, Get<Button>(form, "savePages").Enabled);
+            Equal(true, Get<Button>(form, "pasteExcel").Enabled);
             Get<TextBox>(form, "searchBox").Text = "END";
             Invoke(form, "Search", true);
             var map = Get<ColumnAdaptivePagination>(form, "pageMap");
@@ -63,6 +65,38 @@ internal static partial class Program
             Equal(true, lines.SequenceEqual(File.ReadAllLines(file, Encoding.Unicode)));
             var sample = Environment.GetEnvironmentVariable("FDB_COLUMN_CAPTURE_SAMPLE");
             if (!string.IsNullOrEmpty(sample)) File.Copy(paths[0], sample);
+        });
+
+        Test("Column Excel dialog defaults to the current page and supports vertical or multi-column placement", () =>
+        {
+            var type = typeof(ColumnTextViewForm).Assembly.GetType("FixedDataBuilder.ColumnExcelOptionsForm", true)!;
+            using var options = (Form)Activator.CreateInstance(type, 2, 9)!;
+            options.StartPosition = FormStartPosition.Manual;
+            options.Location = new Point(-30000, -30000);
+            options.ShowInTaskbar = false;
+            options.Show();
+            Application.DoEvents();
+            var all = Get<RadioButton>(options, "all");
+            var columns = Get<NumericUpDown>(options, "columns");
+            var paste = Get<Button>(options, "paste");
+            Equal(false, paste.Enabled);
+            Equal(false, all.Checked);
+            Equal(false, columns.Enabled);
+            all.PerformClick();
+            Equal(true, columns.Enabled);
+            Equal(1m, columns.Value);
+            Equal(9m, columns.Maximum);
+            columns.Value = 2;
+            Equal(2, (int)type.GetProperty("Columns")!.GetValue(options)!);
+            foreach (var control in new Control[] { paste, all, columns, Get<Label>(options, "destination") })
+                Equal(true, options.RectangleToScreen(options.ClientRectangle).Contains(control.RectangleToScreen(control.ClientRectangle)));
+            var sample = Environment.GetEnvironmentVariable("FDB_COLUMN_OPTIONS_SAMPLE");
+            if (!string.IsNullOrEmpty(sample))
+            {
+                using var image = new Bitmap(options.Width, options.Height);
+                options.DrawToBitmap(image, new Rectangle(Point.Empty, image.Size));
+                image.Save(sample, System.Drawing.Imaging.ImageFormat.Png);
+            }
         });
 
         Test("Cancelling all-page column capture leaves the first PNG intact and stops further output", () =>

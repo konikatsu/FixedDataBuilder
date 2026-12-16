@@ -5,10 +5,92 @@ public sealed partial class ColumnTextViewForm
     private readonly Button copyPage = new() { Name = "CopyColumnPage", Text = "このページを画像コピー", AutoSize = true, Enabled = false };
     private readonly Button savePages = new() { Name = "SaveColumnPages", Text = "全ページを画像保存...", AutoSize = true, Enabled = false };
 
+    private readonly Button pasteExcel = new() { Name = "PasteColumnPagesToExcel", Text = "Excelへ貼り付け...", AutoSize = true, Enabled = false };
+
+    private void PasteColumnPages()
+    {
+        if (layoutPending || document is null || document.Lines.Count == 0) return;
+        var map = pageMap;
+        var index = pageIndex;
+        using var options = new ColumnExcelOptionsForm(index + 1, map.Count);
+        if (options.ShowDialog(this) != DialogResult.OK || options.Target is not { } target) return;
+        if (layoutPending || map != pageMap || index != pageIndex)
+        {
+            MessageBox.Show(this, "段組みが変わりました。ページを確認してからもう一度お試しください。");
+            return;
+        }
+        var count = options.AllPages ? map.Count : 1;
+        using var progress = new GridCaptureProgressForm(count)
+        {
+            Text = "段組みビューの画像をExcelへ貼り付け",
+            CancelMessage = "中止しています。今回追加した画像を取り消します。"
+        };
+        Exception? error = null;
+        progress.Shown += async (_, _) =>
+        {
+            try
+            {
+                await PasteColumnPagesAsync(target, options.AllPages, options.Columns, progress.Token,
+                    n => progress.Report(n, $"{target.Workbook} ／ {target.Sheet} ／ {target.Address}"));
+            }
+            catch (Exception ex) { error = ex; }
+            finally { progress.Finish(); }
+        };
+        progress.ShowDialog(this);
+        if (error is OperationCanceledException)
+            status.Text = "Excelへの貼り付けを中止しました。今回追加した画像は取り消しました。";
+        else if (error is not null)
+            MessageBox.Show(this, error.Message, "Excelへの貼り付け", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        else
+            status.Text = $"{count}枚をExcelへ貼り付けました。ブックを確認して保存してください。";
+    }
+
+    private async Task<int> PasteColumnPagesAsync(ExcelCaptureTarget target, bool allPages, int columns,
+        CancellationToken token, Action<int> report)
+    {
+        using var font = (Font)textFont.Clone();
+        var capture = Snapshot(font);
+        var start = allPages ? 0 : pageIndex;
+        var count = allPages ? capture.Map.Count : 1;
+        if (count > 10000) throw new InvalidOperationException("画像が10,000枚を超えます。段組みの設定を見直してください。");
+        token.ThrowIfCancellationRequested();
+        var batch = new ExcelCapturePlacement.Batch(target, columns);
+        try
+        {
+            for (var i = 0; i < count; i++)
+            {
+                token.ThrowIfCancellationRequested();
+                var path = Path.Combine(Path.GetTempPath(), $"FixedDataBuilder-page-{Guid.NewGuid():N}.png");
+                await capture.WritePageAsync(start + i, path, token);
+                try
+                {
+                    token.ThrowIfCancellationRequested();
+                    batch.Add(path);
+                }
+                finally { File.Delete(path); }
+                report(batch.Count);
+            }
+            return batch.Count;
+        }
+        catch (Exception ex)
+        {
+            batch.Rollback(ex);
+            throw;
+        }
+    }
+
     // Render from the immutable page map. Never scroll, resize or repopulate the live grids.
     private sealed record CaptureSnapshot(ColumnTextDocument File, ColumnAdaptivePagination Map,
         Font Font, int RowHeight, int Gutter, int Dpi, string Title, DateTimeOffset Time)
     {
+        public Task WritePageAsync(int index, string path, CancellationToken token) =>
+            Task.Run(() =>
+            {
+                using var bitmap = Render(index, token);
+                token.ThrowIfCancellationRequested();
+                MainForm.WriteGridCaptureImage(bitmap, path);
+            }, token);
+
         public Bitmap Render(int index, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
@@ -75,12 +157,7 @@ public sealed partial class ColumnTextViewForm
             var page = capture.Map[index];
             var name = $"page_{index + 1:D4}_{page.Start + 1}-{page.End}.png";
             var path = Path.Combine(directory, name);
-            await Task.Run(() =>
-            {
-                using var bitmap = capture.Render(index, token);
-                token.ThrowIfCancellationRequested();
-                MainForm.WriteGridCaptureImage(bitmap, path);
-            }, token);
+            await capture.WritePageAsync(index, path, token);
             report(index + 1, path);
         }
     }

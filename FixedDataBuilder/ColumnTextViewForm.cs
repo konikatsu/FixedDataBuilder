@@ -49,14 +49,16 @@ public sealed partial class ColumnTextViewForm : Form
         Size = new Size(1280, 820);
         MinimumSize = new Size(760, 440);
         columnsPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var fileBar = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 5, Padding = new Padding(4) };
+        var fileBar = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 6, Padding = new Padding(4) };
         fileBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (var i = 0; i < 4; i++) fileBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        for (var i = 0; i < 5; i++) fileBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         var open = new Button { Name = "OpenColumnFile", Text = "ファイルを開く...", AutoSize = true };
         var reload = new Button { Name = "ReloadColumnFile", Text = "再読み込み", AutoSize = true };
         fileBar.Controls.Add(pathBox, 0, 0); fileBar.Controls.Add(open, 1, 0); fileBar.Controls.Add(reload, 2, 0);
         fileBar.Controls.Add(copyPage, 3, 0);
         fileBar.Controls.Add(savePages, 4, 0);
+        fileBar.Controls.Add(pasteExcel, 5, 0);
+        pasteExcel.Click += (_, _) => PasteColumnPages();
         copyPage.Click += (_, _) => CapturePages(copy: true);
         savePages.Click += (_, _) => CapturePages(copy: false);
         var tools = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(4), WrapContents = true };
@@ -248,7 +250,7 @@ public sealed partial class ColumnTextViewForm : Form
         }
         columnsPanel.Enabled = false;
         layoutPending = true;
-        copyPage.Enabled = savePages.Enabled = false;
+        copyPage.Enabled = savePages.Enabled = pasteExcel.Enabled = false;
         searchBox.Enabled = false;
         previous.Enabled = next.Enabled = pageNumber.Enabled = findNext.Enabled = findPrevious.Enabled = false;
         foreach (var pane in panes) pane.RowCount = 0;
@@ -459,7 +461,7 @@ public sealed partial class ColumnTextViewForm : Form
         {
             pageNumber.Maximum = pageMap.Count; pageNumber.Value = pageIndex + 1;
             pageNumber.Enabled = count > 0;
-            copyPage.Enabled = savePages.Enabled = count > 0 && !layoutPending;
+            copyPage.Enabled = savePages.Enabled = pasteExcel.Enabled = count > 0 && !layoutPending;
             pageCount.Text = $"/ {pageMap.Count} ページ";
             previous.Enabled = count > 0 && pageIndex > 0;
             next.Enabled = count > 0 && pageIndex + 1 < pageMap.Count;

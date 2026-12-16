@@ -9,6 +9,7 @@ internal sealed class GridCaptureProgressForm : Form
     private bool finished;
     private bool clipboardTransfer;
 
+    public string CancelMessage { get; init; } = "中止しています。保存済みの画像は残します。";
     public CancellationToken Token => cancellation.Token;
 
     public GridCaptureProgressForm(int count, bool copying = false)
@@ -37,7 +38,7 @@ internal sealed class GridCaptureProgressForm : Form
     {
         cancellation.Cancel();
         cancel.Enabled = false;
-        message.Text = "中止しています。保存済みの画像は残します。";
+        message.Text = CancelMessage;
     }
 
     public void Report(int count, string file)
