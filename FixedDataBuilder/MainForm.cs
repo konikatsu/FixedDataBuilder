@@ -168,52 +168,14 @@ public sealed partial class MainForm : Form
 
     private Control BuildFilePanel()
     {
-        var panel = new TableLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            ColumnCount = 3,
-            RowCount = 5,
-            Padding = new Padding(8, 6, 8, 4)
-        };
-        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 96));
-        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
+        var panel = FilePathPanel.Create(5);
+        FilePathPanel.AddFileRow(panel, 0, definitionPathTextBox, "定義ファイル", "OpenDefinitionFile", "定義を開く...", OpenDefinition);
+        FilePathPanel.AddDataRow(panel, 1, dataPathTextBox, "OpenDataFile", OpenData);
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
         panel.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
-
-        ConfigureReadOnlyTextBox(definitionPathTextBox);
-        ConfigureReadOnlyTextBox(dataPathTextBox);
-        ConfigureReadOnlyTextBox(separatorModeTextBox);
-
-        panel.Controls.Add(CreatePathLabel("定義ファイル"), 0, 0);
-        panel.Controls.Add(definitionPathTextBox, 1, 0);
-        var openDefinitionButton = new Button
-        {
-            Name = "OpenDefinitionFile",
-            Text = "定義を開く...",
-            Dock = DockStyle.Fill,
-            Margin = new Padding(6, 0, 0, 0),
-            UseVisualStyleBackColor = true
-        };
-        openDefinitionButton.Click += (_, _) => OpenDefinition();
-        panel.Controls.Add(openDefinitionButton, 2, 0);
-        panel.Controls.Add(CreatePathLabel("データファイル"), 0, 1);
-        panel.Controls.Add(dataPathTextBox, 1, 1);
-        var openDataButton = new Button
-        {
-            Name = "OpenDataFile",
-            Text = "データを開く...",
-            Dock = DockStyle.Fill,
-            Margin = new Padding(6, 0, 0, 0),
-            UseVisualStyleBackColor = true
-        };
-        openDataButton.Click += (_, _) => OpenData();
-        panel.Controls.Add(openDataButton, 2, 1);
-        panel.Controls.Add(CreatePathLabel("レコード区切り"), 0, 2);
+        FilePathPanel.ConfigureTextBox(separatorModeTextBox);
+        panel.Controls.Add(FilePathPanel.LabelFor("レコード区切り"), 0, 2);
         panel.Controls.Add(separatorModeTextBox, 1, 2);
         panel.SetColumnSpan(separatorModeTextBox, 2);
         var encodingHelp = new Label
@@ -320,23 +282,6 @@ public sealed partial class MainForm : Form
             if (hexArea.Height != height) hexArea.Height = height;
         }
         finally { isResizingHexArea = false; }
-    }
-
-    private static Label CreatePathLabel(string text)
-    {
-        return new Label
-        {
-            Text = text,
-            Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft
-        };
-    }
-
-    private static void ConfigureReadOnlyTextBox(TextBox textBox)
-    {
-        textBox.Dock = DockStyle.Fill;
-        textBox.ReadOnly = true;
-        textBox.Margin = new Padding(0, 1, 0, 3);
     }
 
     private void EnableFileDrop(Control control)
@@ -920,12 +865,7 @@ public sealed partial class MainForm : Form
 
     private void OpenData()
     {
-        using var dialog = new OpenFileDialog
-        {
-            Filter = "データファイル (*.dat;*.txt;*.csv)|*.dat;*.txt;*.csv|CSVデータ (*.csv)|*.csv|固定長データ (*.dat;*.txt)|*.dat;*.txt|すべてのファイル (*.*)|*.*",
-            Title = "データファイルを選択"
-        };
-
+        using var dialog = FilePathPanel.DataDialog();
         if (dialog.ShowDialog(this) != DialogResult.OK)
         {
             return;

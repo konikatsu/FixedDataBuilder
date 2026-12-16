@@ -60,6 +60,11 @@ internal static partial class Program
         form.Location = new Point(-30000, -30000);
         form.ShowInTaskbar = false;
         form.Show();
+        WaitForColumnLayout(form);
+    }
+
+    private static void WaitForColumnLayout(ColumnTextViewForm form)
+    {
         var timer = System.Diagnostics.Stopwatch.StartNew();
         do
         {
@@ -175,6 +180,72 @@ internal static partial class Program
             var path = Path.Combine(temporaryDirectory, "column-large.dat");
             using (var stream = File.Create(path)) stream.SetLength(ColumnTextDocument.MaximumBytes + 1L);
             Throws<InvalidDataException>(() => ColumnTextDocument.Load(path));
+        });
+        Test("Column data file row matches main window and keeps file and image actions visible at narrow widths", () =>
+        {
+            using var main = new MainForm();
+            using var form = new ColumnTextViewForm { ClientSize = new Size(1080, 540) };
+            var file = Write("sample.csv", Encoding.UTF8.GetBytes(string.Join("\r\n", Enumerable.Range(1, 420).Select(n => $"{n:D4},品目{n % 7},テスト"))));
+            form.LoadFile(file);
+            ShowColumnViewForTest(form);
+            var path = Get<TextBox>(form, "pathBox");
+            var open = Descendants(form).OfType<Button>().Single(b => b.Name == "OpenColumnFile");
+            var other = Descendants(main).OfType<Button>().Single(b => b.Name == "OpenDataFile");
+            Equal(other.Text, open.Text);
+            Equal(other.Width, open.Width);
+            Equal(true, path.ReadOnly);
+            Equal(true, path.AllowDrop);
+            Equal("データファイル", path.Parent!.Controls.OfType<Label>().Single().Text);
+            Equal(path.Parent, open.Parent);
+            Equal(3, path.Parent.Controls.Count);
+            foreach (var width in new[] { 1080, 760 })
+            {
+                form.ClientSize = new Size(width, 540);
+                WaitForColumnLayout(form);
+                Equal(true, Get<Button>(form, "copyPage").Enabled);
+                Equal(true, Get<Button>(form, "pasteExcel").Enabled);
+                Equal(path.Left + path.Parent.Left, Get<ComboBox>(form, "encodingBox").Left);
+                Equal(path.Left + path.Parent.Left, Get<TextBox>(form, "searchBox").Left);
+                Equal(true, path.Width >= width - 255);
+                var grid = Get<TableLayoutPanel>(form, "columnsPanel");
+                var bar = new Rectangle(0, 0, width, grid.Top);
+                foreach (var button in Descendants(form).OfType<Button>())
+                    Equal(true, bar.Contains(form.RectangleToClient(button.RectangleToScreen(button.ClientRectangle))));
+                var sample = Environment.GetEnvironmentVariable("FDB_COLUMN_BAR_SAMPLE");
+                if (!string.IsNullOrEmpty(sample))
+                {
+                    path.Text = @"C:\サンプル\確認用データ\商品マスター.csv";
+                    using var image = new Bitmap(form.Width, grid.Top + 130);
+                    form.DrawToBitmap(image, new Rectangle(Point.Empty, form.Size));
+                    image.Save(Path.Combine(sample, $"toolbar-{width}.png"), System.Drawing.Imaging.ImageFormat.Png);
+                }
+            }
+        });
+        Test("Column file drops and F5 preserve the last readable file on errors", () =>
+        {
+            using var form = new ColumnTextViewForm();
+            var path = Get<TextBox>(form, "pathBox");
+            var reload = Get<Button>(form, "reload");
+            Equal(false, reload.Enabled);
+            var file = Write("column-drop.txt", Encoding.UTF8.GetBytes("first"));
+            var drop = FileDrag(file);
+            RaiseDrag(path, "OnDragEnter", drop);
+            Equal(DragDropEffects.Copy, drop.Effect);
+            RaiseDrag(path, "OnDragDrop", drop);
+            Equal(file, path.Text);
+            Equal(true, reload.Enabled);
+            File.WriteAllText(file, "second");
+            Equal(true, (bool)Invoke(form, "ProcessCmdKey", new Message(), Keys.F5)!);
+            var data = Get<ColumnTextDocument>(form, "document");
+            Equal("second", data.Lines.Single());
+            var invalid = Write("bad-drop.dat", [0, 1, 2]);
+            var multiple = FileDrag(file, invalid);
+            RaiseDrag(form, "OnDragEnter", multiple);
+            Equal(DragDropEffects.None, multiple.Effect);
+            RaiseDrag(form, "OnDragDrop", FileDrag(invalid));
+            Equal(file, path.Text);
+            Equal(data, Get<ColumnTextDocument>(form, "document"));
+            Equal(Color.Firebrick, Get<Label>(form, "status").ForeColor);
         });
         Test("Column form exposes navigation and readonly panes before a file is opened", () =>
         {

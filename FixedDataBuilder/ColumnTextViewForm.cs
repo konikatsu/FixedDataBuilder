@@ -9,7 +9,8 @@ public sealed partial class ColumnTextViewForm : Form
     private const int MaxMeasuredLineLength = 4096;
     private const TextFormatFlags LineMeasureFlags = TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix;
     private static readonly Size UnboundedTextSize = new(int.MaxValue, int.MaxValue);
-    private readonly TextBox pathBox = new() { Name = "ColumnFilePath", ReadOnly = true, Dock = DockStyle.Fill };
+    private readonly TextBox pathBox = new() { Name = "ColumnFilePath", PlaceholderText = "ここにデータファイルをドロップ" };
+    private readonly Button reload = new() { Name = "ReloadColumnFile", Text = "再読み込み (F5)", AutoSize = true, Enabled = false };
     private readonly ComboBox encodingBox = new() { Name = "ColumnEncoding", DropDownStyle = ComboBoxStyle.DropDownList, Width = 135 };
     private readonly NumericUpDown fontSize = new() { Name = "ColumnFontSize", Minimum = 6, Maximum = 24, Value = DefaultFontSize, Width = 55 };
     private readonly NumericUpDown columnCharacters = new() { Name = "ColumnMinimumWidth", Minimum = 10, Maximum = 200, Value = 10, Width = 65 };
@@ -20,7 +21,7 @@ public sealed partial class ColumnTextViewForm : Form
     private readonly Label status = new() { Name = "ColumnStatus", Dock = DockStyle.Bottom, Height = 28, TextAlign = ContentAlignment.MiddleLeft };
     private readonly TableLayoutPanel columnsPanel = new() { Name = "TextColumns", Dock = DockStyle.Fill, RowCount = 1, Margin = Padding.Empty };
     private readonly List<WheelZoomDataGridView> panes = new();
-    private readonly TextBox searchBox = new() { Name = "ColumnSearchText", Width = 230 };
+    private readonly TextBox searchBox = new() { Name = "ColumnSearchText", Width = 205 };
     private readonly CheckBox matchCase = new() { Name = "ColumnSearchMatchCase", Text = "大文字・小文字を区別", AutoSize = true };
     private readonly Button findNext = new() { Name = "ColumnFindNext", Text = "次を検索 (F3)", AutoSize = true };
     private readonly Button findPrevious = new() { Name = "ColumnFindPrevious", Text = "前を検索", AutoSize = true };
@@ -49,36 +50,46 @@ public sealed partial class ColumnTextViewForm : Form
         Size = new Size(1280, 820);
         MinimumSize = new Size(760, 440);
         columnsPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var fileBar = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 6, Padding = new Padding(4) };
-        fileBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (var i = 0; i < 5; i++) fileBar.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        var open = new Button { Name = "OpenColumnFile", Text = "ファイルを開く...", AutoSize = true };
-        var reload = new Button { Name = "ReloadColumnFile", Text = "再読み込み", AutoSize = true };
-        fileBar.Controls.Add(pathBox, 0, 0); fileBar.Controls.Add(open, 1, 0); fileBar.Controls.Add(reload, 2, 0);
-        fileBar.Controls.Add(copyPage, 3, 0);
-        fileBar.Controls.Add(savePages, 4, 0);
-        fileBar.Controls.Add(pasteExcel, 5, 0);
+        var fileBar = FilePathPanel.Create(1);
+        FilePathPanel.AddDataRow(fileBar, 0, pathBox, "OpenColumnFile", ChooseFile);
+        foreach (Control target in new Control[] { this, pathBox })
+        {
+            target.AllowDrop = true;
+            target.DragEnter += (_, e) => e.Effect = DroppedFile(e) is null ? DragDropEffects.None : DragDropEffects.Copy;
+            target.DragDrop += (_, e) => { if (DroppedFile(e) is { } path) OpenFile(path); };
+        }
+
+        static FlowLayoutPanel Toolbar() => new()
+        {
+            Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8, 0, 8, 1), WrapContents = true
+        };
+        static Label Caption(string text) => new() { Text = text, AutoSize = true, Margin = new Padding(3, 7, 2, 0) };
+        static Label RowLabel(string text) => new()
+        {
+            Text = text, Width = 90, Height = 28, TextAlign = ContentAlignment.MiddleLeft,
+            Margin = new Padding(3, 0, 0, 0)
+        };
+        var actions = Toolbar();
+        copyPage.Margin = new Padding(18, 3, 3, 3);
+        actions.Controls.AddRange([RowLabel("文字コード"), encodingBox, reload, copyPage, savePages, pasteExcel]);
         pasteExcel.Click += (_, _) => PasteColumnPages();
         copyPage.Click += (_, _) => CapturePages(copy: true);
         savePages.Click += (_, _) => CapturePages(copy: false);
-        var tools = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(4), WrapContents = true };
+        var tools = Toolbar();
         var chooseFont = new Button { Name = "ChooseColumnFont", Text = "フォント...", AutoSize = true };
-        Label Caption(string text) => new() { Text = text, AutoSize = true, Margin = new Padding(6, 7, 2, 0) };
+        chooseFont.Margin = new Padding(18, 3, 3, 3);
         encodingBox.Items.AddRange(ColumnTextDocument.EncodingNames);
         encodingBox.SelectedIndex = 0;
         tools.Controls.AddRange([previous, pageNumber, pageCount, next, chooseFont, Caption("文字サイズ"), fontSize,
-            Caption("最小段幅（半角文字）"), columnCharacters, Caption("文字コード"), encodingBox]);
-        var help = new Label { Dock = DockStyle.Top, Height = 24,
-            Text = "ウィンドウに合わせて自動段組み ／ 左の段の上→下、次の段へ ／ 元ファイルを表示（保存前の編集は含みません）" };
-        var searchBar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(4), WrapContents = true };
-        searchBar.Controls.AddRange([Caption("検索 (Ctrl+F)"), searchBox, findNext, findPrevious, matchCase, searchResult]);
-        Controls.Add(columnsPanel); Controls.Add(status); Controls.Add(help); Controls.Add(searchBar); Controls.Add(tools); Controls.Add(fileBar);
+            Caption("最小段幅（半角文字）"), columnCharacters]);
+        var searchBar = Toolbar();
+        searchBar.Controls.AddRange([RowLabel("検索 (Ctrl+F)"), searchBox, findNext, findPrevious, matchCase, searchResult]);
+        Controls.Add(columnsPanel); Controls.Add(status); Controls.Add(searchBar); Controls.Add(tools); Controls.Add(actions); Controls.Add(fileBar);
         searchBox.TextChanged += (_, _) => ResetSearch();
         matchCase.CheckedChanged += (_, _) => ResetSearch();
         findNext.Click += (_, _) => Search(true);
         findPrevious.Click += (_, _) => Search(false);
         ResetSearch();
-        open.Click += (_, _) => ChooseFile();
         reload.Click += (_, _) => ReloadFile();
         previous.Click += (_, _) => MovePage(pageIndex - 1);
         next.Click += (_, _) => MovePage(pageIndex + 1);
@@ -91,7 +102,11 @@ public sealed partial class ColumnTextViewForm : Form
         };
         encodingBox.SelectedIndexChanged += (_, _) => { if (!updating) ReloadFile(); };
         columnsPanel.SizeChanged += (_, _) => ScheduleReflow();
-        Shown += (_, _) => Reflow();
+        Shown += (_, _) =>
+        {
+            pathBox.ScrollToCaret();
+            Reflow();
+        };
         UpdatePageControls();
     }
 
@@ -148,16 +163,33 @@ public sealed partial class ColumnTextViewForm : Form
         anchorLine = Math.Clamp(anchor, 0, Math.Max(0, loaded.Lines.Count - 1));
         ResetSearch();
         updating = true;
-        try { pathBox.Text = loaded.Path; encodingBox.SelectedIndex = (int)loaded.Encoding; }
+        try
+        {
+            pathBox.Text = loaded.Path;
+            pathBox.Select(pathBox.TextLength, 0);
+            pathBox.ScrollToCaret();
+            encodingBox.SelectedIndex = (int)loaded.Encoding;
+            reload.Enabled = true;
+        }
         finally { updating = false; }
         Reflow();
     }
 
     private void ChooseFile()
     {
-        using var dialog = new OpenFileDialog { Filter = "文字ファイル (*.csv;*.txt;*.dat)|*.csv;*.txt;*.dat|すべてのファイル (*.*)|*.*", Title = "段組みで表示するファイル" };
-        if (dialog.ShowDialog(this) != DialogResult.OK) return;
-        try { LoadFile(dialog.FileName); }
+        using var dialog = FilePathPanel.DataDialog();
+        if (document is not null) dialog.InitialDirectory = Path.GetDirectoryName(document.Path);
+        if (dialog.ShowDialog(this) == DialogResult.OK) OpenFile(dialog.FileName);
+    }
+
+    private static string? DroppedFile(DragEventArgs e) =>
+        (e.AllowedEffect & DragDropEffects.Copy) != 0 &&
+        e.Data?.GetData(DataFormats.FileDrop) is string[] { Length: 1 } paths && File.Exists(paths[0])
+            ? paths[0] : null;
+
+    private void OpenFile(string path)
+    {
+        try { LoadFile(path); }
         catch (Exception ex) when (IsLoadError(ex)) { ShowError(ex); }
     }
 
@@ -467,7 +499,9 @@ public sealed partial class ColumnTextViewForm : Form
             next.Enabled = count > 0 && pageIndex + 1 < pageMap.Count;
             var first = count == 0 ? 0 : pageMap[pageIndex].Start + 1;
             var last = pageMap[pageIndex].End;
-            status.Text = $"{first}～{last}行 / 全{count}行　{pagination.Columns}段 × {pagination.RowsPerColumn}行　{document?.Endings?.Describe()}　（PgUp / PgDnでページ送り、Ctrl＋ホイールで拡大縮小）";
+            status.Text = document is null
+                ? "「データを開く...」でファイルを選択するか、ここにファイルをドロップしてください。"
+                : $"{first}～{last}行 / 全{count}行　{pagination.Columns}段 × {pagination.RowsPerColumn}行　{document?.Endings?.Describe()}　元ファイルを表示（保存前の編集は含みません）";
             if (panes.Any(p => p.RowCount > 0 && p.Columns[0].Width + p.Columns[1].Width > p.ClientSize.Width))
                 status.Text += "　画面に収まらない行は下のスクロールバーで確認できます。";
             status.ForeColor = SystemColors.ControlText;
@@ -485,6 +519,7 @@ public sealed partial class ColumnTextViewForm : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
+        if (keyData == Keys.F5) { ReloadFile(); return true; }
         if (keyData == (Keys.Control | Keys.F)) { searchBox.Focus(); searchBox.SelectAll(); return true; }
         if (keyData == Keys.F3 || (searchBox.Focused && keyData == Keys.Enter)) { Search(true); return true; }
         if (keyData == (Keys.Shift | Keys.F3) || (searchBox.Focused && keyData == (Keys.Shift | Keys.Enter))) { Search(false); return true; }
