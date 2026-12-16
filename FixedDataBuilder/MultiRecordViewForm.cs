@@ -4,7 +4,7 @@ public sealed partial class MultiRecordViewForm : Form
 {
     private sealed record ViewRow(string Label, string Kind, IReadOnlyList<string> Values, string? Warning = null,
         IReadOnlyList<FieldDefinition>? Fields = null, IReadOnlyDictionary<int, string>? FieldWarnings = null, int? RecordNo = null,
-        string? Details = null, int FieldOffset = 0, int? GroupNumber = null, bool GroupStart = false);
+        string? Details = null, int FieldOffset = 0, string? Marker = null, bool GroupStart = false);
     private readonly TextBox definitionPath = new() { Name = "MultiDefinitionPath", Dock = DockStyle.Fill };
     private readonly TextBox dataPath = new() { Name = "MultiDataPath", Dock = DockStyle.Fill };
     private readonly NumericUpDown kindPosition = new() { Name = "MultiKindPosition", Minimum = 1, Maximum = 1000000, Value = 4, Width = 75 };
@@ -117,8 +117,7 @@ public sealed partial class MultiRecordViewForm : Form
             e.Value = e.ColumnIndex switch
             {
                 0 => row.Kind == "heading" ? "行番号" : row.RecordNo?.ToString() ?? "",
-                1 => row.Kind == "value" && row.Label is "HEAD" or "BODY" ?
-                    row.GroupNumber is int number ? $"{number}組 {row.Label}" : "親不明 BODY" : row.Label,
+                1 => row.Marker is null ? row.Label : $"{row.Marker} {row.Label}",
                 _ => e.ColumnIndex - 2 - row.FieldOffset is var index && index >= 0 && index < row.Values.Count ? row.Values[index] : ""
             };
         };
@@ -235,7 +234,7 @@ public sealed partial class MultiRecordViewForm : Form
             var records = result.data.Records;
             var counts = records.GroupBy(r => r.Kind).ToDictionary(g => g.Key, g => g.Count());
             var warnings = records.Count(r => r.Warning is not null);
-            var orphans = rows.Count(r => r.Kind == "value" && r.Label == "BODY" && r.GroupNumber is null);
+            var orphans = records.Count(r => r.MissingHeader);
             status.Text = $"{records.Count:N0}レコード / ヘッダー {counts.GetValueOrDefault('1')}件 / 明細 {counts.GetValueOrDefault('2')}件"
                 + (result.definition.Trailer.Count > 0 ? $" / TRAILER {counts.GetValueOrDefault('8')}件" : "")
                 + (result.definition.End.Count > 0 ? $" / END {counts.GetValueOrDefault('9')}件" : "")
@@ -254,8 +253,6 @@ public sealed partial class MultiRecordViewForm : Form
     {
         loadedDefinition = definition; loadedData = data;
         var result = new List<ViewRow>();
-        var groupCount = 0;
-        int? currentGroup = null;
         var headingShown = new HashSet<char>();
         var commentShown = new HashSet<char>();
         static string LabelFor(char kind) => kind switch
@@ -290,18 +287,14 @@ public sealed partial class MultiRecordViewForm : Form
         {
             var start = result.Count;
             var kind = record.Kind;
-            if (kind == '1') currentGroup = ++groupCount;
-            if (kind is '?' or '9') currentGroup = null;
             if (kind != '?') Headings(kind, kind == '1' || previousKind != kind);
             var fields = kind == '?' ? null : definition.ForKind(kind);
             var values = kind == '?' ? new[] { "不明" } : record.Values;
             var details = kind == '?' ? string.Join(" ", record.Values) : null;
-            var warning = record.Warning;
-            if (kind == '2' && currentGroup is null && warning is null) warning = "対応するHEADが確認できません。";
-            result.Add(new(LabelFor(kind), "value", values, warning, fields, record.FieldWarnings, record.FileRow, details, Offset(kind), currentGroup));
+            result.Add(new(LabelFor(kind), "value", values, record.Warning, fields, record.FieldWarnings, record.FileRow, details, Offset(kind), record.DisplayMarker));
             if (kind == '1') result[start] = result[start] with { GroupStart = true };
-            if (kind == '8') currentGroup = null;
-            previousKind = kind;
+            // Unknown records are warnings, not boundaries between runs of detail rows.
+            if (kind != '?') previousKind = kind;
         }
         grid.RowCount = 0; grid.Columns.Clear(); rows = result;
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "RecordNumber", Width = 80, Frozen = true, SortMode = DataGridViewColumnSortMode.NotSortable });

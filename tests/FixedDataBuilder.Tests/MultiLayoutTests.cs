@@ -39,18 +39,18 @@ internal static partial class Program
             var grid = Get<DataGridView>(view, "grid");
             Equal(6, grid.ColumnCount);
             int Row(string label) => Enumerable.Range(0, grid.RowCount).Single(i => Equals(label, grid[1, i].Value));
-            var trailer = Row("TRAILER");
+            var trailer = Row("8 TRAILER");
             Equal("5", grid[0,trailer].Value);
             Equal("12", grid[5,trailer].Value);
-            Equal("0006", grid[3,Row("END")].Value);
+            Equal("0006", grid[3,Row("9 END")].Value);
             var style = new DataGridViewCellStyle();
             Invoke(view, "ApplyRowStyle", trailer, 2, style);
             Equal(Color.FromArgb(232, 226, 250), style.BackColor);
-            Invoke(view, "ApplyRowStyle", Row("END"), 2, style);
+            Invoke(view, "ApplyRowStyle", Row("9 END"), 2, style);
             Equal(Color.FromArgb(222, 236, 231), style.BackColor);
             Get<ComboBox>(view, "headingMode").SelectedIndex = 2;
             Equal(true, Row("HEAD 見出し") < Row("BODY 見出し") && Row("BODY 見出し") < Row("TRAILER 見出し")
-                && Row("TRAILER 見出し") < Row("END 見出し") && Row("END 見出し") < Row("1組 HEAD"));
+                && Row("TRAILER 見出し") < Row("END 見出し") && Row("END 見出し") < Row("1 HEAD"));
             Equal("合計額", grid[5,Row("TRAILER 見出し")+2].Value);
             Get<TextBox>(view, "dataPath").Text = "changed.dat";
             Get<CheckBox>(view, "indentBody").Checked = false;
@@ -105,7 +105,7 @@ internal static partial class Program
             var bodyNumberStyle = new DataGridViewCellStyle(); Invoke(form, "ApplyRowStyle", 7, 0, bodyNumberStyle);
             var bodyKindStyle = new DataGridViewCellStyle(); Invoke(form, "ApplyRowStyle", 7, 1, bodyKindStyle);
             Equal(Color.White, bodyNumberStyle.BackColor); Equal(Color.White, bodyKindStyle.BackColor);
-            Equal("1", grid[0, 3].Value); Equal("1組 HEAD", grid[1, 3].Value);
+            Equal("1", grid[0, 3].Value); Equal("1 HEAD", grid[1, 3].Value);
             Equal("BODY 見出し", grid[1, 4].Value); Equal("明細名", grid[5, 4].Value);
             Equal("明細\r\n備考", grid[5, 6].Value); Equal("2", grid[0, 7].Value);
             Equal("3", grid[0, 10].Value); Equal("4", grid[0, 13].Value); Equal("5", grid[0, 14].Value);
@@ -142,11 +142,11 @@ internal static partial class Program
             var result = MultiRecordReader.Read(path, definition, 4, RecordSeparatorMode.CrLfOrLf, DataEncodingProfile.ShiftJis, NationalTextEncoding.ShiftJis);
             using var form = new MultiRecordViewForm(); Invoke(form, "Populate", definition, result);
             var grid = Get<DataGridView>(form, "grid");
-            Equal(7, grid.ColumnCount); Equal("1組 HEAD", grid[1, 3].Value);
+            Equal(7, grid.ColumnCount); Equal("1 HEAD", grid[1, 3].Value);
             Equal("BODY 見出し", grid[1, 4].Value); Equal("", grid[2, 4].Value); Equal("区分", grid[3, 4].Value);
             Equal("明細名", grid[6, 4].Value); Equal("明細\r\n備考", grid[6, 6].Value);
-            Equal("1組 BODY", grid[1, 7].Value); Equal("", grid[2, 7].Value); Equal("XX", grid[3, 7].Value); Equal("FAIL", grid[6, 7].Value);
-            Equal("2組 HEAD", grid[1, 11].Value);
+            Equal("2 BODY", grid[1, 7].Value); Equal("", grid[2, 7].Value); Equal("XX", grid[3, 7].Value); Equal("FAIL", grid[6, 7].Value);
+            Equal("1 HEAD", grid[1, 11].Value);
             var warningStyle = new DataGridViewCellStyle(); Invoke(form, "ApplyRowStyle", 7, 3, warningStyle);
             Equal(Color.FromArgb(255, 190, 170), warningStyle.BackColor);
             form.CreateControl(); grid.CreateControl(); grid.CurrentCell = grid[6, 7];
@@ -176,9 +176,9 @@ internal static partial class Program
             Equal("備考", grid[1, 2].Value); Equal("ヘッダー備考", grid[5, 2].Value);
             Equal("BODY 見出し", grid[1, 3].Value); Equal("", grid[2, 3].Value); Equal("明細名", grid[6, 3].Value);
             Equal("備考", grid[1, 5].Value); Equal("明細\r\n備考", grid[6, 5].Value);
-            Equal("1", grid[0, 6].Value); Equal("親不明 BODY", grid[1, 6].Value); Equal("BODY", grid[6, 6].Value);
-            Equal("2", grid[0, 7].Value); Equal("1組 HEAD", grid[1, 7].Value); Equal("HEAD", grid[5, 7].Value);
-            Equal("3", grid[0, 8].Value); Equal("1組 BODY", grid[1, 8].Value); Equal("NEXT", grid[6, 8].Value);
+            Equal("1", grid[0, 6].Value); Equal("2 BODY", grid[1, 6].Value); Equal("BODY", grid[6, 6].Value);
+            Equal("2", grid[0, 7].Value); Equal("1 HEAD", grid[1, 7].Value); Equal("HEAD", grid[5, 7].Value);
+            Equal("3", grid[0, 8].Value); Equal("2 BODY", grid[1, 8].Value); Equal("NEXT", grid[6, 8].Value);
             var allRows = ((System.Collections.IEnumerable)form.GetType().GetField("rows", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(form)!).Cast<object>().ToArray();
             bool StartsGroup(int row) => (bool)allRows[row].GetType().GetProperty("GroupStart")!.GetValue(allRows[row])!;
             Equal(false, StartsGroup(0)); Equal(false, StartsGroup(3)); Equal(true, StartsGroup(7));
@@ -228,10 +228,42 @@ internal static partial class Program
             Equal(true, result.Records[1].Warning!.Contains("39")); Equal("NEXT", result.Records[2].Values[3]);
             using var form = new MultiRecordViewForm(); Invoke(form, "Populate", definition, result);
             var grid = Get<DataGridView>(form, "grid"); form.CreateControl(); grid.CreateControl();
-            Equal("2", grid[0, 4].Value); Equal("不明", grid[1, 4].Value); Equal("不明", grid[2, 4].Value);
+            Equal("2", grid[0, 4].Value); Equal("9 不明", grid[1, 4].Value); Equal("不明", grid[2, 4].Value);
             grid.CurrentCell = grid[2, 4];
             Equal(true, Get<TextBox>(form, "selectedComment").Text.Contains("303141394641494C"));
-            Equal("親不明 BODY", grid[1, 8].Value);
+            Equal("2 BODY", grid[1, 8].Value);
+        });
+        Test("Unknown markers preserve an active HEAD and do not restart BODY headings", () =>
+        {
+            var path = Path.Combine(temporaryDirectory, "multi-keep-head.dat");
+            File.WriteAllText(path, "1HEAD\r\n20001\r\n3????\r\n20002\r\n20003\r\n20004\r\n20005\r\n20006\r\n86A12\r\n90010\r\n");
+            using var view = new MultiRecordViewForm();
+            Invoke(view, "SetFiles", extendedPath, path, DefinitionTextEncoding.Auto);
+            CompleteCaptureTask((Task)Invoke(view, "LoadRecordsAsync")!);
+            var grid = Get<DataGridView>(view, "grid");
+            var status = Get<Label>(view, "status").Text;
+            Equal(false, status.Contains("親不明"));
+            Equal(true, status.Contains("警告 1件"));
+            var values = Enumerable.Range(0, grid.RowCount).Where(i => int.TryParse(grid[0,i].Value?.ToString(), out _)).ToArray();
+            Equal(10, values.Length);
+            Equal(1, Enumerable.Range(0, grid.RowCount).Count(i => Equals("BODY 見出し", grid[1,i].Value)));
+            for (var i = 0; i < values.Length; i++)
+            {
+                Equal(i switch { 0 => "1 HEAD", 2 => "3 不明", 8 => "8 TRAILER", 9 => "9 END", _ => "2 BODY" },
+                    grid[1,values[i]].Value);
+                var style = new DataGridViewCellStyle();
+                Invoke(view, "ApplyRowStyle", values[i], 1, style);
+                if (i == 2) Equal(Color.FromArgb(255,235,210), style.BackColor);
+                else if (i is >= 3 and <= 7) Equal(Color.White, style.BackColor);
+            }
+        });
+        Test("Missing HEAD warnings survive unknown records, TRAILER and END, and clear at a new HEAD", () =>
+        {
+            var path = Path.Combine(temporaryDirectory, "multi-boundaries.dat");
+            File.WriteAllText(path, "3????200001AAAA2000181A223????200021BBBB2000390009200041CCCC20005");
+            var result = MultiRecordReader.Read(path, extended, 1, RecordSeparatorMode.None, DataEncodingProfile.ShiftJis, NationalTextEncoding.ShiftJis);
+            Equal("?2128?2129212", string.Concat(result.Records.Select(r => r.Kind)));
+            Equal("101010", string.Concat(result.Records.Where(r => r.Kind == '2').Select(r => r.Warning is null ? "0" : "1")));
         });
         Test("Invalid numeric fields stay visible with a warning and later records remain available", () =>
         {

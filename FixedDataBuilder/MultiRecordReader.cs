@@ -107,7 +107,17 @@ public sealed record MultiRecordDefinition(IReadOnlyList<FieldDefinition> Header
 }
 
 public sealed record MultiRecord(int FileRow, char Kind, IReadOnlyList<string> Values, string? Warning = null,
-    IReadOnlyDictionary<int, string>? FieldWarnings = null);
+    IReadOnlyDictionary<int, string>? FieldWarnings = null)
+{
+    internal byte? UnknownMarker { get; init; }
+    internal bool MissingHeader { get; init; }
+    internal string DisplayMarker => UnknownMarker switch
+    {
+        null => Kind.ToString(),
+        >= 0x21 and <= 0x7e => ((char)UnknownMarker.Value).ToString(),
+        _ => $"0x{UnknownMarker:X2}"
+    };
+}
 public sealed record MultiRecordReadResult(IReadOnlyList<MultiRecord> Records, string? IncompleteReason)
 {
     internal LineEndings? Endings { get; init; }
@@ -145,12 +155,12 @@ public static class MultiRecordReader
                 if (!uniformLength)
                 {
                     var unknownWarning = $"{number}レコード目（先頭から{offset + 1L}バイト目）: 不明な区分（16進 {marker:X2}）。レコード長を特定できないため、ここで読込を中止しました。下欄に残りの先頭最大64バイトを16進表示します。";
-                    records.Add(new(number, '?', [Convert.ToHexString(input.AsSpan(offset, Math.Min(input.Length - offset, 64)))], unknownWarning));
+                    records.Add(new(number, '?', [Convert.ToHexString(input.AsSpan(offset, Math.Min(input.Length - offset, 64)))], unknownWarning) { UnknownMarker = marker });
                     return Result(unknownWarning);
                 }
                 if (input.Length - offset < headerLength) throw new InvalidDataException($"{number}レコード目: 不明区分のレコードが{headerLength}バイトに満たず、境界を確認できません。");
                 var rawUnknown = input.AsSpan(offset, headerLength).ToArray();
-                records.Add(new(number, '?', [Convert.ToHexString(rawUnknown)], $"{number}レコード目（先頭から{offset + 1L}バイト目）: 不明なレコード区分（16進 {marker:X2}）。全内容は16進表示です。"));
+                records.Add(new(number, '?', [Convert.ToHexString(rawUnknown)], $"{number}レコード目（先頭から{offset + 1L}バイト目）: 不明なレコード区分（16進 {marker:X2}）。全内容は16進表示です。") { UnknownMarker = marker });
                 offset += headerLength;
                 if (separator == RecordSeparatorMode.CrLfOrLf && offset < input.Length)
                 {
@@ -201,9 +211,10 @@ public static class MultiRecordReader
             if (kind == '1') hasHeader = true;
             if (kind is '8' or '9') hasHeader = false;
             var warnings = new List<string>();
-            if (kind == '2' && !hasHeader) warnings.Add("ヘッダーより前の明細です。");
+            var missingHeader = kind == '2' && !hasHeader;
+            if (missingHeader) warnings.Add("対応するHEADが確認できません。");
             if (fieldWarnings.Count > 0) warnings.Add($"{fieldWarnings.Count}項目に不正な値があります。該当セルを選ぶと内容を確認できます。");
-            records.Add(new(number, kind, values, warnings.Count == 0 ? null : string.Join(" ", warnings), fieldWarnings));
+            records.Add(new(number, kind, values, warnings.Count == 0 ? null : string.Join(" ", warnings), fieldWarnings) { MissingHeader = missingHeader });
             offset += length;
             if (separator == RecordSeparatorMode.CrLfOrLf && offset < input.Length)
             {
