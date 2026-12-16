@@ -8,6 +8,66 @@ internal static partial class Program
         var definitionPath = Path.Combine(temporaryDirectory, "multi-definition.csv");
         File.WriteAllText(definitionPath, "レコード区分,項目名,定義,備考\r\n1,区分,9(2),\"番号,備考\"\r\n1,種別,X(1),\r\n1,レコード区分,X(1),\r\n1,ヘッダー名,X(4),ヘッダー備考\r\n2,区分,9(2),\r\n2,種別,X(1),\r\n2,レコード区分,X(1),\r\n2,明細名,X(4),\"明細\r\n備考\"\r\n", new UTF8Encoding(false));
         var definition = MultiRecordDefinition.Read(definitionPath);
+        var extendedPath = Path.Combine(temporaryDirectory, "multi-extended.csv");
+        File.WriteAllText(extendedPath, "レコード区分,項目名,定義,備考\r\n" +
+            "1, レコード区分,X(1),\r\n1,開始,X(4),\r\n2,　レコード区分,9(1),\r\n2,データ,9(4),\r\n" +
+            "8,レコード区分,X(1),\r\n8,件数,X(1),集計\r\n8,分類,X(1),\r\n8,合計,X(2),合計額\r\n" +
+            "9,レコード区分,X(1),\r\n9,総件数,X(4),終了\r\n", new UTF8Encoding(true));
+        var extended = MultiRecordDefinition.Read(extendedPath);
+        Test("Multi-layout detection requires a layout header and a common one-byte marker", () =>
+        {
+            Equal(true, MultiRecordDefinition.IsLayoutFile(extendedPath));
+            Equal(false, MultiRecordDefinition.IsLayoutFile(Path.Combine(repo, "samples", "basic-definition.csv")));
+            Equal(4, definition.DetectKindPosition());
+            Equal(1, extended.DetectKindPosition());
+            Equal(null, (extended with { End = definition.Detail }).DetectKindPosition());
+            Equal("1289", string.Concat(extended.WithNationalEncoding(NationalTextEncoding.Utf32).Kinds));
+            Equal("12", string.Concat(definition.Kinds));
+        });
+        Test("TRAILER and END remain visible after an invalid marker and an invalid numeric field", () =>
+        {
+            var path = Path.Combine(temporaryDirectory, "four-kinds.dat");
+            File.WriteAllText(path, "1HEAD\r\n20001\r\n3????\r\n2ABCD\r\n82A12\r\n90006\r\n");
+            var result = MultiRecordReader.Read(path, extended, 1, RecordSeparatorMode.CrLfOrLf, DataEncodingProfile.ShiftJis, NationalTextEncoding.ShiftJis);
+            Equal("12?289", string.Concat(result.Records.Select(r => r.Kind)));
+            Equal(true, result.Records[3].FieldWarnings!.ContainsKey(1));
+            Equal(null, result.IncompleteReason);
+            using var view = new MultiRecordViewForm();
+            Invoke(view, "SetFiles", extendedPath, path, DefinitionTextEncoding.Auto);
+            Equal(1m, Get<NumericUpDown>(view, "kindPosition").Value);
+            CompleteCaptureTask((Task)Invoke(view, "LoadRecordsAsync")!);
+            var grid = Get<DataGridView>(view, "grid");
+            Equal(6, grid.ColumnCount);
+            int Row(string label) => Enumerable.Range(0, grid.RowCount).Single(i => Equals(label, grid[1, i].Value));
+            var trailer = Row("TRAILER");
+            Equal("5", grid[0,trailer].Value);
+            Equal("12", grid[5,trailer].Value);
+            Equal("0006", grid[3,Row("END")].Value);
+            var style = new DataGridViewCellStyle();
+            Invoke(view, "ApplyRowStyle", trailer, 2, style);
+            Equal(Color.FromArgb(232, 226, 250), style.BackColor);
+            Invoke(view, "ApplyRowStyle", Row("END"), 2, style);
+            Equal(Color.FromArgb(222, 236, 231), style.BackColor);
+            Get<ComboBox>(view, "headingMode").SelectedIndex = 2;
+            Equal(true, Row("HEAD 見出し") < Row("BODY 見出し") && Row("BODY 見出し") < Row("TRAILER 見出し")
+                && Row("TRAILER 見出し") < Row("END 見出し") && Row("END 見出し") < Row("1組 HEAD"));
+            Equal("合計額", grid[5,Row("TRAILER 見出し")+2].Value);
+            Get<TextBox>(view, "dataPath").Text = "changed.dat";
+            Get<CheckBox>(view, "indentBody").Checked = false;
+            Equal(false, Get<Button>(view, "copyImage").Enabled);
+            Equal(false, Get<Button>(view, "saveImages").Enabled);
+        });
+        Test("Distinct trailer and end lengths are used without line breaks, including safe unknown handling", () =>
+        {
+            var path = Path.Combine(temporaryDirectory, "extended-no-breaks.dat");
+            var variable = extended with { End = [new("レコード区分", FieldDataType.Text, 1), new("件数", FieldDataType.Text, 2)] };
+            File.WriteAllText(path, "1HEAD2000182A129061NEXT3????");
+            var result = MultiRecordReader.Read(path, variable, 1, RecordSeparatorMode.None, DataEncodingProfile.ShiftJis, NationalTextEncoding.ShiftJis);
+            Equal("12891?", string.Concat(result.Records.Select(r => r.Kind)));
+            Equal("06", result.Records[3].Values[1]);
+            Equal("NEXT", result.Records[4].Values[1]);
+            Equal(true, result.IncompleteReason is not null);
+        });
         Test("Multi definition retains independent field names, quoted notes and physical lengths", () =>
         {
             Equal(4, definition.Header.Count); Equal(4, definition.Detail.Count);

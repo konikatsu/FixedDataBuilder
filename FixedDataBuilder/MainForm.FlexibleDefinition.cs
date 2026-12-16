@@ -103,8 +103,24 @@ public sealed partial class MainForm
         SetUnsavedChanges(previousDirty || changedBytes);
     }
 
-    private bool LoadDefinitionFromPathCore(string path, string statusMessage, bool preserveData)
+    private bool LoadDefinitionFromPathCore(string path, string statusMessage, bool preserveData, string? droppedDataPath = null)
     {
+        // A multi-layout definition opens a separate read-only view. Never replace the main document.
+        try
+        {
+            if (!IsCopybookPath(path) && MultiRecordDefinition.IsLayoutFile(path, definitionTextEncoding))
+            {
+                using var view = new MultiRecordViewForm(displayFont);
+                view.SetFiles(path, droppedDataPath ?? pendingDataPath, definitionTextEncoding);
+                view.ShowDialog(this);
+                return false; // Stop the paired drop from loading its data into the main grid.
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            MessageBox.Show(this, ex.Message, "定義読込エラー", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
+        }
         if (!grid.EndEdit() || !ConfirmDefinitionReplacement("定義を開く")) return false;
         // Replacing the definition over existing data is an ordinal application, not a data reload.
         var keepValues = preserveData && pendingDataPath is null && fields.Count > 0 && records.Count > 0

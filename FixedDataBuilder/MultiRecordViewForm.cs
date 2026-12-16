@@ -15,7 +15,7 @@ public sealed partial class MultiRecordViewForm : Form
     private readonly ComboBox commentMode = new() { Name = "MultiCommentMode", DropDownStyle = ComboBoxStyle.DropDownList, Width = 130 };
     private readonly ComboBox headingMode = new() { Name = "MultiHeadingMode", DropDownStyle = ComboBoxStyle.DropDownList, Width = 130 };
     private readonly CheckBox indentBody = new() { Name = "MultiIndentBody", Text = "明細を1列右に表示", Checked = true, AutoSize = true, Margin = new Padding(8, 7, 3, 0) };
-    private readonly Button load = new() { Name = "LoadMultiRecords", Text = "表示", AutoSize = true };
+    private readonly Button load = new() { Name = "LoadMultiRecords", Text = "読み込む", AutoSize = true };
     private readonly Button copyImage = new() { Name = "MultiCopyImage", Text = "全範囲を画像コピー", AutoSize = true, Enabled = false };
     private readonly Button saveImages = new() { Name = "MultiSaveImages", Text = "全範囲を画像保存...", AutoSize = true, Enabled = false };
     private readonly Label status = new() { Dock = DockStyle.Fill, AutoEllipsis = true, Text = "定義CSVとデータファイルを指定してください。" };
@@ -60,18 +60,41 @@ public sealed partial class MultiRecordViewForm : Form
             var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, AutoSize = true };
             table.ColumnStyles.Add(new(SizeType.Absolute, 100)); table.ColumnStyles.Add(new(SizeType.Percent, 100)); table.ColumnStyles.Add(new(SizeType.AutoSize));
             var browse = new Button { Text = "参照...", AutoSize = true };
+            path.AllowDrop = true;
+            path.DragEnter += (_, e) => e.Effect = e.Data?.GetData(DataFormats.FileDrop) is string[] { Length: 1 } files
+                && File.Exists(files[0]) ? e.AllowedEffect & DragDropEffects.Copy : DragDropEffects.None;
+            path.DragDrop += (_, e) =>
+            {
+                if (e.Data?.GetData(DataFormats.FileDrop) is string[] { Length: 1 } files && File.Exists(files[0]))
+                    path.Text = files[0];
+            };
             browse.Click += (_, _) => { using var dialog = new OpenFileDialog { Filter = filter, CheckFileExists = true }; if (dialog.ShowDialog(this) == DialogResult.OK) path.Text = dialog.FileName; };
             table.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left }, 0, 0);
             table.Controls.Add(path, 1, 0); table.Controls.Add(browse, 2, 0); return table;
         }
         main.Controls.Add(FileRow("定義CSV", definitionPath, "定義CSV (*.csv)|*.csv|すべてのファイル (*.*)|*.*"), 0, 0);
-        main.Controls.Add(FileRow("データ", dataPath, "データファイル (*.*)|*.*"), 0, 1);
+        main.Controls.Add(FileRow("データファイル", dataPath, "データファイル (*.*)|*.*"), 0, 1);
         var options = new FlowLayoutPanel { AutoSize = true, WrapContents = true, Dock = DockStyle.Fill };
-        void Labelled(string label, Control control) { options.Controls.Add(new Label { Text = label, AutoSize = true, Margin = new Padding(8, 8, 3, 0) }); options.Controls.Add(control); }
+        void Labelled(string label, Control control)
+        {
+            var pair = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = Padding.Empty };
+            pair.Controls.Add(new Label { Text = label, AutoSize = true, Margin = new Padding(8, 8, 3, 0) });
+            pair.Controls.Add(control);
+            options.Controls.Add(pair);
+        }
         Labelled("定義文字コード", definitionEncoding); Labelled("X文字コード", textEncoding); Labelled("N文字コード", nationalEncoding);
         Labelled("区切り", separator); Labelled("区分の位置（1始まり・バイト）", kindPosition); options.Controls.Add(load);
+        options.SetFlowBreak(load, true);
         Labelled("見出し表示", headingMode); Labelled("備考表示", commentMode); options.Controls.Add(indentBody); options.Controls.Add(copyImage); options.Controls.Add(saveImages);
         main.Controls.Add(options, 0, 2); main.Controls.Add(grid, 0, 3); main.Controls.Add(selectedComment, 0, 4); main.Controls.Add(status, 0, 5); Controls.Add(main);
+        definitionPath.TextChanged += (_, _) => DetectPosition();
+        definitionEncoding.SelectedIndexChanged += (_, _) => DetectPosition();
+        nationalEncoding.SelectedIndexChanged += (_, _) => DetectPosition();
+        definitionPath.TextChanged += (_, _) => MarkPending();
+        dataPath.TextChanged += (_, _) => MarkPending();
+        foreach (var option in new[] { definitionEncoding, textEncoding, nationalEncoding, separator })
+            option.SelectedIndexChanged += (_, _) => MarkPending();
+        kindPosition.ValueChanged += (_, _) => MarkPending();
         load.Click += async (_, _) => await LoadRecordsAsync();
         copyImage.Click += (_, _) => CopyAllImages();
         saveImages.Click += (_, _) => SaveAllImages();
@@ -129,8 +152,51 @@ public sealed partial class MultiRecordViewForm : Form
         };
     }
 
+    private bool pending;
+    private int selectionRevision;
+
+    internal void SetFiles(string definition, string? data, DefinitionTextEncoding encoding)
+    {
+        definitionEncoding.SelectedIndex = (int)encoding;
+        definitionPath.Text = definition;
+        dataPath.Text = data ?? "";
+        definitionPath.Select(definitionPath.TextLength, 0);
+        dataPath.Select(dataPath.TextLength, 0);
+    }
+
+    private void DetectPosition()
+    {
+        if (!File.Exists(definitionPath.Text)) return;
+        try
+        {
+            var definition = MultiRecordDefinition.Read(definitionPath.Text, (DefinitionTextEncoding)definitionEncoding.SelectedIndex)
+                .WithNationalEncoding((NationalTextEncoding)nationalEncoding.SelectedIndex);
+            var position = definition.DetectKindPosition();
+            if (position.HasValue && position.Value <= kindPosition.Maximum)
+            {
+                kindPosition.Value = position.Value;
+                status.Text = $"区分の位置は{position.Value}バイト目です。データファイルを指定し、「読み込む」を押してください。";
+            }
+            else status.Text = "区分の位置を自動判定できません。位置を確認して「読み込む」を押してください。";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or OverflowException)
+        {
+            status.Text = "定義の確認エラー: " + ex.Message;
+        }
+    }
+
+    private void MarkPending()
+    {
+        selectionRevision++;
+        if (loadedData is null) return;
+        pending = true;
+        copyImage.Enabled = saveImages.Enabled = false;
+        status.Text = $"条件が未反映です。「読み込む」を押してください。現在の表示: {Path.GetFileName(loadedDataPath)}";
+    }
+
     private async Task LoadRecordsAsync()
     {
+        var revision = selectionRevision;
         var defPath = definitionPath.Text; var filePath = dataPath.Text;
         var defEncoding = (DefinitionTextEncoding)definitionEncoding.SelectedIndex;
         var encoding = (DataEncodingProfile)textEncoding.SelectedIndex;
@@ -152,6 +218,12 @@ public sealed partial class MultiRecordViewForm : Form
                 return (definition, data, aligned, indented);
             });
             if (IsDisposed) return;
+            if (revision != selectionRevision)
+            {
+                status.Text = "読込中に条件が変わりました。もう一度「読み込む」を押してください。";
+                return;
+            }
+            pending = false;
             alignedWidths = result.aligned; indentedWidths = result.indented;
             fieldColumnWidths = indentBody.Checked ? indentedWidths : alignedWidths;
             // Use the paths and conditions of the loaded records, even if another file is selected later.
@@ -160,8 +232,17 @@ public sealed partial class MultiRecordViewForm : Form
             loadedFormat = $"固定長 / {result.data.Endings?.Describe()} / X項目: {JapaneseEncodings.Name(encoding)} / 型N: {NationalTextEncodingHelper.DisplayName(national)}";
             if (result.data.IncompleteReason is not null) loadedFormat = "【読込中断・読込分のみ】 " + loadedFormat;
             Populate(result.definition, result.data);
-            var warnings = rows.Count(r => r.Kind == "value" && r.Warning is not null);
-            status.Text = $"{result.data.Records.Count:N0}レコード / ヘッダー {result.data.Records.Count(r => r.Kind == '1'):N0}件 / 明細 {result.data.Records.Count(r => r.Kind == '2'):N0}件 / 警告 {warnings:N0}件 / {result.data.Endings?.Describe()}"
+            var records = result.data.Records;
+            var counts = records.GroupBy(r => r.Kind).ToDictionary(g => g.Key, g => g.Count());
+            var warnings = records.Count(r => r.Warning is not null);
+            var orphans = rows.Count(r => r.Kind == "value" && r.Label == "BODY" && r.GroupNumber is null);
+            status.Text = $"{records.Count:N0}レコード / ヘッダー {counts.GetValueOrDefault('1')}件 / 明細 {counts.GetValueOrDefault('2')}件"
+                + (result.definition.Trailer.Count > 0 ? $" / TRAILER {counts.GetValueOrDefault('8')}件" : "")
+                + (result.definition.End.Count > 0 ? $" / END {counts.GetValueOrDefault('9')}件" : "")
+                + (counts.ContainsKey('?') ? $" / 不明 {counts['?']}件" : "")
+                + $" / 警告 {warnings:N0}件"
+                + (orphans > 0 ? $" / 親不明の明細 {orphans}件" : "")
+                + $" / {result.data.Endings?.Describe()}"
                 + (result.data.IncompleteReason is null ? "" : "　⚠ " + result.data.IncompleteReason);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or OverflowException)
@@ -172,62 +253,63 @@ public sealed partial class MultiRecordViewForm : Form
     private void Populate(MultiRecordDefinition definition, MultiRecordReadResult data)
     {
         loadedDefinition = definition; loadedData = data;
-        var result = new List<ViewRow>(); var detailGroupShown = false; var groupCount = 0; int? currentGroup = null;
-        var headerCommentShown = false; var detailCommentShown = false;
-        var headerHeadingShown = false; var detailHeadingShown = false;
-        void Headings(string label, IReadOnlyList<FieldDefinition> fields, bool groupStart, int offset, ref bool headingShown, ref bool commentShown)
+        var result = new List<ViewRow>();
+        var groupCount = 0;
+        int? currentGroup = null;
+        var headingShown = new HashSet<char>();
+        var commentShown = new HashSet<char>();
+        static string LabelFor(char kind) => kind switch
         {
-            if (headingMode.SelectedIndex == 1 || headingMode.SelectedIndex == 0 && groupStart || headingMode.SelectedIndex == 2 && !headingShown)
+            '1' => "HEAD", '2' => "BODY", '8' => "TRAILER", '9' => "END", _ => "不明"
+        };
+        int Offset(char kind) => kind == '2' && indentBody.Checked ? 1 : 0;
+        void Headings(char kind, bool groupStart, bool initial = false)
+        {
+            var fields = definition.ForKind(kind);
+            var offset = Offset(kind);
+            bool Show(int mode, HashSet<char> shown) => mode switch
             {
-                result.Add(new(label + " 見出し", "heading", fields.Select(f => f.Name).ToArray(), Fields: fields, FieldOffset: offset));
+                0 => groupStart,
+                1 => !initial,
+                2 => shown.Add(kind),
+                _ => false
+            };
+            if (Show(headingMode.SelectedIndex, headingShown))
+            {
+                result.Add(new(LabelFor(kind) + " 見出し", "heading", fields.Select(f => f.Name).ToArray(), Fields: fields, FieldOffset: offset));
                 result.Add(new("型", "type", fields.Select(f => f.DisplayDefinition).ToArray(), Fields: fields, FieldOffset: offset));
-                headingShown = true;
             }
-            if ((commentMode.SelectedIndex == 1 || commentMode.SelectedIndex == 0 && groupStart || commentMode.SelectedIndex == 2 && !commentShown) && fields.Any(f => !string.IsNullOrEmpty(f.Comment)))
-            {
+            if (Show(commentMode.SelectedIndex, commentShown) && fields.Any(f => !string.IsNullOrEmpty(f.Comment)))
                 result.Add(new("備考", "comment", fields.Select(f => f.Comment).ToArray(), Fields: fields, FieldOffset: offset));
-                commentShown = true;
-            }
         }
         if (headingMode.SelectedIndex == 2)
-        {
-            void InitialHeadings(string label, IReadOnlyList<FieldDefinition> fields, int offset, ref bool headingShown, ref bool commentShown)
-            {
-                result.Add(new(label + " 見出し", "heading", fields.Select(f => f.Name).ToArray(), Fields: fields, FieldOffset: offset));
-                result.Add(new("型", "type", fields.Select(f => f.DisplayDefinition).ToArray(), Fields: fields, FieldOffset: offset));
-                headingShown = true;
-                if (commentMode.SelectedIndex == 2 && fields.Any(f => !string.IsNullOrEmpty(f.Comment)))
-                {
-                    result.Add(new("備考", "comment", fields.Select(f => f.Comment).ToArray(), Fields: fields, FieldOffset: offset));
-                    commentShown = true;
-                }
-            }
-            InitialHeadings("HEAD", definition.Header, 0, ref headerHeadingShown, ref headerCommentShown);
-            InitialHeadings("BODY", definition.Detail, indentBody.Checked ? 1 : 0, ref detailHeadingShown, ref detailCommentShown);
-        }
+            foreach (var kind in definition.Kinds) Headings(kind, false, initial: true);
+
+        char? previousKind = null;
         foreach (var record in data.Records)
         {
             var start = result.Count;
-            if (record.Kind == '1') { currentGroup = ++groupCount; Headings("HEAD", definition.Header, true, 0, ref headerHeadingShown, ref headerCommentShown); detailGroupShown = false; }
-            if (record.Kind == '2') { Headings("BODY", definition.Detail, !detailGroupShown, indentBody.Checked ? 1 : 0, ref detailHeadingShown, ref detailCommentShown); detailGroupShown = true; }
-            if (record.Kind == '?') { currentGroup = null; detailGroupShown = false; }
-            var name = record.Kind switch { '1' => "HEAD", '2' => "BODY", _ => "不明" };
-            var fields = record.Kind == '1' ? definition.Header : record.Kind == '2' ? definition.Detail : null;
-            var values = record.Kind == '?' ? new[] { "不明" } : record.Values;
-            var details = record.Kind == '?' ? string.Join(" ", record.Values) : null;
+            var kind = record.Kind;
+            if (kind == '1') currentGroup = ++groupCount;
+            if (kind is '?' or '9') currentGroup = null;
+            if (kind != '?') Headings(kind, kind == '1' || previousKind != kind);
+            var fields = kind == '?' ? null : definition.ForKind(kind);
+            var values = kind == '?' ? new[] { "不明" } : record.Values;
+            var details = kind == '?' ? string.Join(" ", record.Values) : null;
             var warning = record.Warning;
-            if (record.Kind == '2' && currentGroup is null && warning is null) warning = "対応するHEADが確認できません。";
-            var offset = record.Kind == '2' && indentBody.Checked ? 1 : 0;
-            result.Add(new(name, "value", values, warning, fields, record.FieldWarnings, record.FileRow, details, offset, currentGroup));
-            if (record.Kind == '1') result[start] = result[start] with { GroupStart = true };
+            if (kind == '2' && currentGroup is null && warning is null) warning = "対応するHEADが確認できません。";
+            result.Add(new(LabelFor(kind), "value", values, warning, fields, record.FieldWarnings, record.FileRow, details, Offset(kind), currentGroup));
+            if (kind == '1') result[start] = result[start] with { GroupStart = true };
+            if (kind == '8') currentGroup = null;
+            previousKind = kind;
         }
         grid.RowCount = 0; grid.Columns.Clear(); rows = result;
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "RecordNumber", Width = 80, Frozen = true, SortMode = DataGridViewColumnSortMode.NotSortable });
         grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "Kind", Width = 160, Frozen = true, SortMode = DataGridViewColumnSortMode.NotSortable });
-        var count = Math.Max(definition.Header.Count, definition.Detail.Count + (indentBody.Checked ? 1 : 0));
+        var count = definition.Kinds.Max(kind => definition.ForKind(kind).Count + Offset(kind));
         for (var i = 0; i < count; i++) grid.Columns.Add(new DataGridViewTextBoxColumn { Name = $"Field{i + 1}", Width = fieldColumnWidths is { } widths && i < widths.Length ? widths[i] : 150, SortMode = DataGridViewColumnSortMode.NotSortable });
         grid.RowCount = rows.Count;
-        copyImage.Enabled = saveImages.Enabled = rows.Count > 0;
+        copyImage.Enabled = saveImages.Enabled = !pending && rows.Count > 0;
         for (var i = 0; i < rows.Count; i++)
             if (rows[i].Kind == "comment")
             {
@@ -246,6 +328,8 @@ public sealed partial class MultiRecordViewForm : Form
         else if (row.Warning is not null && (row.FieldWarnings is null || columnIndex < 2)) style.BackColor = Color.FromArgb(255, 235, 210);
         else if (row.Kind == "value" && row.Label == "HEAD") style.BackColor = Color.FromArgb(220, 240, 250);
         else if (row.Kind == "value" && row.Label == "BODY") style.BackColor = Color.White;
+        else if (row.Kind == "value" && row.Label == "TRAILER") style.BackColor = Color.FromArgb(232, 226, 250);
+        else if (row.Kind == "value" && row.Label == "END") style.BackColor = Color.FromArgb(222, 236, 231);
         else if (row.Kind == "heading") style.BackColor = Color.FromArgb(204, 232, 204);
         else if (row.Kind == "type") style.BackColor = Color.FromArgb(226, 242, 226);
         else if (row.Kind == "comment") { style.BackColor = Color.FromArgb(255, 248, 220); style.ForeColor = CommentDisplayStyle.ForeColor; style.Font = commentFont; }
@@ -259,7 +343,7 @@ public sealed partial class MultiRecordViewForm : Form
 
     private static int[] MeasureColumnWidthsForLayout(MultiRecordDefinition definition, MultiRecordReadResult data, Font font, int dpi, bool indent)
     {
-        var count = Math.Max(definition.Header.Count, definition.Detail.Count + (indent ? 1 : 0));
+        var count = definition.Kinds.Max(kind => definition.ForKind(kind).Count + (kind == '2' && indent ? 1 : 0));
         var widths = Enumerable.Repeat(80, count).ToArray();
         using var bitmap = new Bitmap(1, 1);
         bitmap.SetResolution(dpi, dpi);
@@ -280,8 +364,16 @@ public sealed partial class MultiRecordViewForm : Form
                 widths[index] = (int)Math.Min(65536L, Math.Max(widths[index], (long)width + 16));
             }
         }
-        for (var i = 0; i < definition.Header.Count; i++) { Include(i, definition.Header[i].Name); Include(i, definition.Header[i].DisplayDefinition); }
-        for (var i = 0; i < definition.Detail.Count; i++) { var index = i + (indent ? 1 : 0); Include(index, definition.Detail[i].Name); Include(index, definition.Detail[i].DisplayDefinition); }
+        foreach (var kind in definition.Kinds)
+        {
+            var fields = definition.ForKind(kind);
+            for (var i = 0; i < fields.Count; i++)
+            {
+                var index = i + (indent && kind == '2' ? 1 : 0);
+                Include(index, fields[i].Name);
+                Include(index, fields[i].DisplayDefinition);
+            }
+        }
         foreach (var record in data.Records)
             if (record.Kind != '?')
                 for (var i = 0; i < record.Values.Count; i++) Include(i + (indent && record.Kind == '2' ? 1 : 0), record.Values[i]);

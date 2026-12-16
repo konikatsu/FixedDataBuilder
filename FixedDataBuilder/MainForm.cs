@@ -366,7 +366,8 @@ public sealed partial class MainForm : Form
         e.Effect = DragDropEffects.Copy;
         grid.EndEdit();
         if (request.DefinitionPath is not null
-            && !LoadDefinitionFromPathCore(request.DefinitionPath, "ドロップした定義ファイルを読み込みました。", request.DataPath is null)) return;
+            && !LoadDefinitionFromPathCore(request.DefinitionPath, "ドロップした定義ファイルを読み込みました。",
+                request.DataPath is null, request.DataPath)) return;
         if (request.DataPath is not null)
         {
             LoadDataFromPath(request.DataPath, "ドロップしたデータファイルを読み込みました。");
