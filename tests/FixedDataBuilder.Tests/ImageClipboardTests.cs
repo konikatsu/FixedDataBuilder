@@ -24,7 +24,7 @@ internal static partial class Program
             using var copied = captured!;
             Equal(expected.Size, copied.Size);
             AssertCaptureFrame(copied);
-            for (var y = 104; y < copied.Height - 30; y += 3)
+            for (var y = 52; y < copied.Height - 20; y += 3)
             for (var x = 0; x < copied.Width; x += 3)
                 Equal(expected.GetPixel(x, y), copied.GetPixel(x, y));
             Equal(true, Get<ToolStripMenuItem>(form, "fieldRowsButton").Checked);
@@ -157,7 +157,7 @@ internal static partial class Program
                         new Rectangle(Point.Empty, expected.Size), new Rectangle(Point.Empty, expected.Size));
                 for (var y = 0; y < expected.Height; y++)
                 for (var x = 0; x < expected.Width; x++)
-                    Equal(expected.GetPixel(x, y), copied.GetPixel(4 + lastColumn.Position + x, 104 + lastRow.Position + y));
+                    Equal(expected.GetPixel(x, y), copied.GetPixel(4 + lastColumn.Position + x, 52 + lastRow.Position + y));
                 Equal(cell, grid.CurrentCell);
                 Equal(row, grid.FirstDisplayedScrollingRowIndex);
                 Equal(offset, grid.HorizontalScrollingOffset);
@@ -176,7 +176,7 @@ internal static partial class Program
             fields[1] = fields[1] with { Comment = "期待値・共通コメント\r\n改行も表示" };
             Get<HashSet<int>>(form, "hiddenFieldIndexes").Add(0);
             Invoke(form, "RefreshGrid");
-            Get<ToolStripMenuItem>(form, "byteRulerButton").PerformClick();
+            Equal(true, Get<ToolStripMenuItem>(form, "byteRulerButton").Checked);
             Invoke(form, "ApplyDisplayWrapOptions", new DisplayWrapOptions(true, 1, 4, true, 5));
             var layout = (GridCaptureImageLayout)Invoke(form, "BuildClipboardImageLayout")!;
             foreach (var name in new[] { "recordCommentRowIndex", "recordOccursRowIndex", "recordRulerRowIndex" })

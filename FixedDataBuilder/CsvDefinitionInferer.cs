@@ -5,12 +5,17 @@ public sealed record CsvColumnInference(int Number, string Name, int MaximumByte
 
 public sealed record CsvDefinitionInference(IReadOnlyList<FieldDefinition> Fields,
     IReadOnlyList<List<string>> Records, CsvTextEncoding Encoding, bool HasHeader,
-    IReadOnlyList<CsvColumnInference> Columns);
+    IReadOnlyList<CsvColumnInference> Columns)
+{
+    internal LineEndings? Endings { get; init; }
+}
 
 /// <summary>ヘッダー候補は確定ではない。利用者が先頭行を確認してから定義を作る。</summary>
 public sealed record CsvDefinitionAnalysis(CsvTextEncoding Encoding, IReadOnlyList<List<string>> Rows,
     bool SuggestedHasHeader, string HeaderReason)
 {
+    internal LineEndings? Endings { get; init; }
+
     public CsvDefinitionInference CreateDefinition(bool hasHeader)
     {
         if (Rows.Count == 0) throw new InvalidDataException("CSVデータに行がありません。");
@@ -55,7 +60,7 @@ public sealed record CsvDefinitionAnalysis(CsvTextEncoding Encoding, IReadOnlyLi
             columns.Add(new CsvColumnInference(column + 1, name, maximum,
                 anyNonempty && digitsOnly, example));
         }
-        return new CsvDefinitionInference(fields, records, Encoding, hasHeader, columns);
+        return new CsvDefinitionInference(fields, records, Encoding, hasHeader, columns) { Endings = Endings };
     }
 }
 
@@ -64,9 +69,9 @@ public static class CsvDefinitionInferer
     public static CsvDefinitionAnalysis Analyze(string path, CsvTextEncoding? encoding = null)
     {
         var actualEncoding = encoding ?? DataEncodingDetector.Csv(path).Encoding ?? CsvTextEncoding.Utf8;
-        var rows = CsvDataReader.ReadRows(path, actualEncoding);
+        var rows = CsvDataReader.ReadRows(path, actualEncoding, out var endings);
         var (suggested, reason) = SuggestHeader(rows);
-        return new CsvDefinitionAnalysis(actualEncoding, rows, suggested, reason);
+        return new CsvDefinitionAnalysis(actualEncoding, rows, suggested, reason) { Endings = endings };
     }
 
     internal static bool IsAsciiDigits(string value)

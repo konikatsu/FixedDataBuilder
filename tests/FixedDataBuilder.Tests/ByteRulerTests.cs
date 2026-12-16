@@ -18,7 +18,7 @@ internal static partial class Program
             var grid = Get<DataGridView>(form, "grid");
             using var font = new Font("MS Gothic", 9f);
             grid.Font = font;
-            Get<ToolStripMenuItem>(form, "byteRulerButton").PerformClick();
+            Equal(true, Get<ToolStripMenuItem>(form, "byteRulerButton").Checked);
             foreach (var wrapped in new[] { false, true })
             {
                 Invoke(form, "ApplyDisplayWrapOptions", new DisplayWrapOptions(wrapped, 20, 20, false, 100, 10));
@@ -40,7 +40,7 @@ internal static partial class Program
             var value = new string('1', 100);
             File.WriteAllText(data, value + "\r\n");
             using var form = new MainForm(["--definition", definition, "--data", data, "--csv-encoding", "utf8", "--layout", "record"]);
-            Get<ToolStripMenuItem>(form, "byteRulerButton").PerformClick();
+            Equal(true, Get<ToolStripMenuItem>(form, "byteRulerButton").Checked);
             Invoke(form, "ApplyDisplayWrapOptions", new DisplayWrapOptions(true, 20, 10, false, 100, 10));
             var grid = Get<DataGridView>(form, "grid");
             var ruler = Get<int>(form, "recordRulerRowIndex");
@@ -68,7 +68,7 @@ internal static partial class Program
             Invoke(form, "ApplyDisplayFont");
             previousFont.Dispose();
             Invoke(form, "ApplyDisplayWrapOptions", new DisplayWrapOptions(true, 100, 100));
-            Get<ToolStripMenuItem>(form, "byteRulerButton").PerformClick();
+            Equal(true, Get<ToolStripMenuItem>(form, "byteRulerButton").Checked);
             var grid = Get<DataGridView>(form, "grid");
             var start = (int)Invoke(form, "RecordRowsDataStartIndex")!;
             var lines = (IReadOnlyList<string>)Invoke(form, "WrappedDisplayLines", start, 1)!;
@@ -109,6 +109,7 @@ internal static partial class Program
                 using var form = new MainForm(["--definition", definition, "--data", data, "--separator", "none",
                     "--text-encoding", "utf8", "--national-encoding", national == NationalTextEncoding.Utf32 ? "utf32" : "utf16", "--layout", "record"]);
                 var grid = Get<DataGridView>(form, "grid");
+                Get<ToolStripMenuItem>(form, "byteRulerButton").Checked = false;
                 var originalStart = (int)Invoke(form, "RecordRowsDataStartIndex")!;
                 grid[1, originalStart].Value = "CD";
                 Invoke(form, "UpdateRecordValue", originalStart, 1);
@@ -142,7 +143,7 @@ internal static partial class Program
             DefinitionCsvWriter.Write(definition, [new("文字", "X(1)")]);
             File.WriteAllText(data, "あA\r\nカタカナ\r\n");
             using var form = new MainForm(["--definition", definition, "--data", data, "--csv-encoding", "utf8", "--layout", "record"]);
-            Get<ToolStripMenuItem>(form, "byteRulerButton").PerformClick();
+            Equal(true, Get<ToolStripMenuItem>(form, "byteRulerButton").Checked);
             var grid = Get<DataGridView>(form, "grid");
             Equal(MainDisplayRuler(form, 1), grid[1, Get<int>(form, "recordRulerRowIndex")].Value);
             var path = Path.Combine(temporaryDirectory, "ruler-ms932.csv");
@@ -170,7 +171,7 @@ internal static partial class Program
         Test("Ruler resizes with columns and zoom while preserving display-wrapped data", () =>
         {
             using var form = CreateCellDisplayForm(recordRows: true);
-            Get<ToolStripMenuItem>(form, "byteRulerButton").PerformClick();
+            Equal(true, Get<ToolStripMenuItem>(form, "byteRulerButton").Checked);
             var grid = Get<DataGridView>(form, "grid");
             var row = Get<int>(form, "recordRulerRowIndex");
             using var bitmap = RenderGrid(form);
@@ -189,6 +190,7 @@ internal static partial class Program
             using var form = new MainForm(["--definition", Path.Combine(repo, "samples", "copybook-group-occurs-definition.cbl"),
                 "--data", Path.Combine(repo, "samples", "copybook-group-occurs-data-crlf-utf8-n-utf16le.dat"),
                 "--separator", "crlf", "--national-encoding", "utf16", "--layout", "record"]);
+            Get<ToolStripMenuItem>(form, "byteRulerButton").Checked = false;
             var start = (int)Invoke(form, "RecordRowsDataStartIndex")!;
             var menu = Get<ToolStripMenuItem>(form, "byteRulerButton");
             menu.PerformClick();

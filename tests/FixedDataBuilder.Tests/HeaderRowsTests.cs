@@ -34,8 +34,8 @@ internal static partial class Program
         {
             using var form = CreateCellDisplayForm(recordRows: true);
             var grid = Get<DataGridView>(form, "grid");
-            Equal(8, grid.Rows.Count);
-            for (var index = 0; index < 3; index++)
+            Equal(9, grid.Rows.Count);
+            for (var index = 0; index < 4; index++)
             {
                 Equal(true, grid.Rows[index].Frozen);
                 Equal(true, grid.Rows[index].ReadOnly);
@@ -52,7 +52,8 @@ internal static partial class Program
             Equal("番号", grid[1, 0].Value);
             Equal("X(15)", grid[1, 1].Value);
             Equal("[23-37]", grid[1, 2].Value);
-            Equal("1", grid[0, 3].Value);
+            Equal("目盛り", grid[0, 3].Value);
+            Equal("1", grid[0, 4].Value);
             Equal(5, Get<List<List<string>>>(form, "records").Count);
         });
         Test("Record actions and HEX select data rows correctly below the separated headers", () =>
@@ -60,7 +61,7 @@ internal static partial class Program
             using var form = CreateCellDisplayForm(recordRows: true);
             var grid = Get<DataGridView>(form, "grid");
             Invoke(form, "SelectRecord", 0);
-            Equal(3, grid.CurrentCell.RowIndex);
+            Equal(4, grid.CurrentCell.RowIndex);
             Equal(0, Invoke(form, "CurrentRecordIndex"));
             Equal(true, Get<TextBox>(form, "hexTextBox").Text.StartsWith("31 32 33"));
             Invoke(form, "DuplicateRecord");
@@ -115,15 +116,16 @@ internal static partial class Program
             Equal("型", grid[0, 1].Value);
             Equal("位置", grid[0, 2].Value);
             Equal("OCCURS", grid[0, 3].Value);
-            Equal("1", grid[0, 4].Value);
+            Equal("目盛り", grid[0, 4].Value);
+            Equal("1", grid[0, 5].Value);
             Invoke(form, "SelectRecord", 0);
-            Equal(4, grid.CurrentCell.RowIndex);
+            Equal(5, grid.CurrentCell.RowIndex);
             Equal(0, Invoke(form, "CurrentRecordIndex"));
             var path = Path.Combine(temporaryDirectory, "occurs-three-header-rows.xlsx");
             ExcelExporter.Write(path, "レコード縦", (IReadOnlyList<IReadOnlyList<ExcelCell>>)Invoke(form, "BuildExcelRows")!);
             var imported = ExcelImporter.Read(path);
             Equal(Get<List<List<string>>>(form, "records").Count, imported.Records.Count);
-            Equal(grid[1, 4].Value?.ToString(), imported.Records[0][0]);
+            Equal(grid[1, 5].Value?.ToString(), imported.Records[0][0]);
         });
     }
 }

@@ -17,6 +17,7 @@ internal static partial class Program
             Equal(false, Get<Button>(form, "savePages").Enabled);
             form.LoadFile(file);
             ShowColumnViewForTest(form);
+            Equal(true, Get<Label>(form, "status").Text.Contains("改行コード: CRLF"));
             Equal(true, Get<Button>(form, "copyPage").Enabled);
             Equal(true, Get<Button>(form, "savePages").Enabled);
             Get<TextBox>(form, "searchBox").Text = "END";

@@ -2,7 +2,7 @@ namespace FixedDataBuilder;
 
 public sealed partial class MainForm
 {
-    private readonly ToolStripMenuItem byteRulerButton = new("目盛り") { Name = "ByteRuler", CheckOnClick = true };
+    private readonly ToolStripMenuItem byteRulerButton = new("目盛り") { Name = "ByteRuler", CheckOnClick = true, Checked = true };
     private int recordRulerRowIndex = -1;
     private bool changingByteRuler;
     private Font? byteRulerMetricsFont;

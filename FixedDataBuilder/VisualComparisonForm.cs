@@ -148,7 +148,7 @@ public sealed partial class VisualComparisonForm : Form
             grid.CellValueNeeded += (_, e) => e.Value = CellValue(e.RowIndex, e.ColumnIndex);
             grid.CellFormatting += FormatCell;
             grid.CellToolTipTextNeeded += (_, e) => e.ToolTipText = CellToolTip(e.RowIndex, e.ColumnIndex);
-            grid.SelectionChanged += (_, _) => { if (!rebuilding) UpdateSelection(); };
+            grid.CurrentCellChanged += (_, _) => { if (!rebuilding) UpdateSelection(); };
             grid.SizeChanged += (_, _) => { if (!rebuilding) UpdateHeaderPinning(); };
             jumpButton.Click += (_, _) => JumpToRecord();
             showSpaces.CheckedChanged += (_, _) => { if (!rebuilding) { grid.Invalidate(); UpdateSelection(); } };
@@ -194,6 +194,7 @@ public sealed partial class VisualComparisonForm : Form
                 condition.Text = data.Profile.Format == DataFileFormat.Csv
                     ? $"CSV / {JapaneseEncodings.Name(data.Profile.CsvEncoding)} / {(data.Profile.CsvHasHeader ? "ヘッダーあり" : "ヘッダーなし")}"
                     : $"固定長 / X: {JapaneseEncodings.Name(data.Profile.DataEncoding)} / N: {NationalTextEncodingHelper.DisplayName(data.Profile.NationalEncoding)}";
+                if (data.Endings is { } endings) condition.Text += " / " + endings.Describe();
                 if (!data.HasSourceBytes) condition.Text += " / メイン画面の値";
                 metadataRows = 2;
                 if (data.Profile.Format == DataFileFormat.FixedLength) positionRow = metadataRows++;

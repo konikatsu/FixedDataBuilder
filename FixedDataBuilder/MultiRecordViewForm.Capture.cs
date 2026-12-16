@@ -4,7 +4,7 @@ namespace FixedDataBuilder;
 
 public sealed partial class MultiRecordViewForm
 {
-    private const int CaptureHeaderHeight = 64;
+    private const int CaptureExtraHeight = CaptureFileInfo.HeaderHeight + CaptureFileInfo.FooterHeight;
     private (IReadOnlyList<GridCaptureBand> Columns, IReadOnlyList<GridCaptureBand> Rows) CaptureBands()
     {
         if (rows.Count == 0) throw new InvalidOperationException("データを表示してから実行してください。");
@@ -20,7 +20,7 @@ public sealed partial class MultiRecordViewForm
         {
             var (columns, rows) = CaptureBands();
             GridCaptureImageLayout layout;
-            try { layout = GridCaptureImageLayout.Create(columns, rows, CaptureHeaderHeight); }
+            try { layout = GridCaptureImageLayout.Create(columns, rows, CaptureExtraHeight); }
             catch (InvalidOperationException) { throw new InvalidOperationException("画像が大きいため1枚にコピーできません。「全範囲を画像保存...」で分割画像を保存してください。"); }
             using var progress = new GridCaptureProgressForm(1, copying: true);
             Exception? error = null; var cancelled = false;
@@ -51,7 +51,7 @@ public sealed partial class MultiRecordViewForm
         {
             var (columns, rows) = CaptureBands();
             var columnPages = GridCapturePagination.Paginate(columns, Math.Clamp(grid.ClientSize.Width - SystemInformation.VerticalScrollBarWidth, 256, 4096 - 2 * GridCaptureImageLayout.Inset));
-            var rowLimit = GridCaptureImageLayout.RowLimit(columnPages.Max(page => page.Length), CaptureHeaderHeight);
+            var rowLimit = GridCaptureImageLayout.RowLimit(columnPages.Max(page => page.Length), CaptureExtraHeight);
             var rowPages = GridCapturePagination.Paginate(rows, rowLimit);
             var count = checked(columnPages.Count * rowPages.Count);
             if (count > 10000) throw new InvalidOperationException("画像が10,000枚を超えます。表示範囲を見直してください。");
@@ -92,22 +92,19 @@ public sealed partial class MultiRecordViewForm
     private async Task<Bitmap> RenderCaptureAsync(GridCaptureAxisPage columns, GridCaptureAxisPage rowPage, string label,
         CancellationToken cancellation, Action<int>? report)
     {
-        const int inset = GridCaptureImageLayout.Inset;
-        var bitmap = GridCaptureImageLayout.CreateCanvas(columns.Length, rowPage.Length, CaptureHeaderHeight, grid.DeviceDpi);
+        var bitmap = GridCaptureImageLayout.CreateCanvas(columns.Length, rowPage.Length, CaptureExtraHeight, grid.DeviceDpi);
         try
         {
             using var graphics = Graphics.FromImage(bitmap);
-            var flags = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
-            TextRenderer.DrawText(graphics, Text + " / " + label, Font, new Rectangle(inset, inset + 1, bitmap.Width - 2 * inset, 20), Color.Black, flags);
-            TextRenderer.DrawText(graphics, "定義: " + definitionPath.Text, Font, new Rectangle(inset, inset + 21, bitmap.Width - 2 * inset, 20), Color.Black, flags);
-            TextRenderer.DrawText(graphics, "データ: " + dataPath.Text, Font, new Rectangle(inset, inset + 41, bitmap.Width - 2 * inset, 20), Color.Black, flags);
+            CaptureFileInfo.Draw(graphics, bitmap.Size, loadedDefinitionPath, loadedDataPath, loadedFormat,
+                $"{Text} / {label}");
             var completed = 0;
             foreach (var row in rowPage.Slices)
             {
                 cancellation.ThrowIfCancellationRequested();
                 foreach (var column in columns.Slices)
                 {
-                    var clip = column.CaptureBounds(row, CaptureHeaderHeight);
+                    var clip = column.CaptureBounds(row, CaptureFileInfo.HeaderHeight);
                     var bounds = new Rectangle(clip.X - column.Offset, clip.Y - row.Offset, column.FullLength, row.FullLength);
                     var cell = grid[column.Index, row.Index];
                     var style = cell.InheritedStyle.Clone(); ApplyRowStyle(row.Index, column.Index, style);

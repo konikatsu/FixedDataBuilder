@@ -102,7 +102,7 @@ internal static partial class Program
             foreach (var x in columns)
             {
                 var width = Math.Max(640, x.Length + 8);
-                var height = y.Length + 134;
+                var height = y.Length + 72;
                 Equal(true, height <= GridCaptureImageLayout.MaximumDimension);
                 Equal(true, (long)width * height <= GridCaptureImageLayout.MaximumPixels);
             }
@@ -218,7 +218,7 @@ internal static partial class Program
                     Equal(page.GetProperty("sha256").GetString(), Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path))));
                     using var image = new Bitmap(path);
                     AssertCaptureFrame(image);
-                    Equal(true, image.Width > 0 && image.Height > 126);
+                    Equal(true, image.Width > 0 && image.Height > 72);
                 }
                 Equal(cell, grid.CurrentCell);
                 Equal(first, grid.FirstDisplayedScrollingRowIndex);
@@ -267,7 +267,7 @@ internal static partial class Program
             Equal(0, DisplayRulerText.GuidePositions(4).Count());
             Equal(409, DisplayRulerText.GuidePositions(int.MaxValue).Count());
             using var form = CreateCellDisplayForm(true);
-            Get<ToolStripMenuItem>(form, "byteRulerButton").PerformClick();
+            Equal(true, Get<ToolStripMenuItem>(form, "byteRulerButton").Checked);
             var grid = Get<DataGridView>(form, "grid");
             var ruler = Get<int>(form, "recordRulerRowIndex");
             var start = (int)Invoke(form, "RecordRowsDataStartIndex")!;
@@ -297,7 +297,7 @@ internal static partial class Program
                 "--separator", "crlf", "--national-encoding", "utf16", "--layout", "record"]);
             Get<HashSet<int>>(form, "hiddenFieldIndexes").Add(0);
             Invoke(form, "RefreshGrid");
-            Get<ToolStripMenuItem>(form, "byteRulerButton").PerformClick();
+            Equal(true, Get<ToolStripMenuItem>(form, "byteRulerButton").Checked);
             Invoke(form, "ApplyDisplayWrapOptions", new DisplayWrapOptions(true, 1, 4, true, 5));
             var before = JsonSerializer.Serialize(Get<List<List<string>>>(form, "records"));
             var plan = Invoke(form, "BuildGridCapturePlan")!;

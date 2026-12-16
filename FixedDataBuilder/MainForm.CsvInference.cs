@@ -63,6 +63,7 @@ public sealed partial class MainForm
         };
         currentNationalTextEncoding = NationalTextEncoding.ShiftJis;
         currentSeparatorMode = RecordSeparatorMode.CrLfOrLf;
+        currentEndings = inference.Endings;
         saveDataPath = path;
         SetPathText(dataPathTextBox, path);
         layout = GridLayout.RecordRows;

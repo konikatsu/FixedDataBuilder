@@ -465,7 +465,7 @@ public sealed partial class ColumnTextViewForm : Form
             next.Enabled = count > 0 && pageIndex + 1 < pageMap.Count;
             var first = count == 0 ? 0 : pageMap[pageIndex].Start + 1;
             var last = pageMap[pageIndex].End;
-            status.Text = $"{first}～{last}行 / 全{count}行　{pagination.Columns}段 × {pagination.RowsPerColumn}行　（PgUp / PgDnでページ送り、Ctrl＋ホイールで拡大縮小）";
+            status.Text = $"{first}～{last}行 / 全{count}行　{pagination.Columns}段 × {pagination.RowsPerColumn}行　{document?.Endings?.Describe()}　（PgUp / PgDnでページ送り、Ctrl＋ホイールで拡大縮小）";
             if (panes.Any(p => p.RowCount > 0 && p.Columns[0].Width + p.Columns[1].Width > p.ClientSize.Width))
                 status.Text += "　画面に収まらない行は下のスクロールバーで確認できます。";
             status.ForeColor = SystemColors.ControlText;

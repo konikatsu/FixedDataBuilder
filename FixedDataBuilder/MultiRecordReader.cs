@@ -51,7 +51,10 @@ public sealed record MultiRecordDefinition(IReadOnlyList<FieldDefinition> Header
 
 public sealed record MultiRecord(int FileRow, char Kind, IReadOnlyList<string> Values, string? Warning = null,
     IReadOnlyDictionary<int, string>? FieldWarnings = null);
-public sealed record MultiRecordReadResult(IReadOnlyList<MultiRecord> Records, string? IncompleteReason);
+public sealed record MultiRecordReadResult(IReadOnlyList<MultiRecord> Records, string? IncompleteReason)
+{
+    internal LineEndings? Endings { get; init; }
+}
 
 public static class MultiRecordReader
 {
@@ -70,6 +73,8 @@ public static class MultiRecordReader
         var input = File.ReadAllBytes(path);
         if (input.Length == 0) throw new InvalidDataException("データファイルが空です。");
         var records = new List<MultiRecord>(); var hasHeader = false;
+        var endings = LineEndings.None;
+        MultiRecordReadResult Result(string? reason) => new(records, reason) { Endings = endings };
         var offset = 0; var number = 0;
         while (offset < input.Length)
         {
@@ -83,7 +88,7 @@ public static class MultiRecordReader
                 {
                     var unknownWarning = $"{number}レコード目（先頭から{offset + 1L}バイト目）: 不明な区分（16進 {marker:X2}）。レコード長を特定できないため、ここで読込を中止しました。下欄に残りの先頭最大64バイトを16進表示します。";
                     records.Add(new(number, '?', [Convert.ToHexString(input.AsSpan(offset, Math.Min(input.Length - offset, 64)))], unknownWarning));
-                    return new(records, unknownWarning);
+                    return Result(unknownWarning);
                 }
                 if (input.Length - offset < headerLength) throw new InvalidDataException($"{number}レコード目: 不明区分のレコードが{headerLength}バイトに満たず、境界を確認できません。");
                 var rawUnknown = input.AsSpan(offset, headerLength).ToArray();
@@ -91,9 +96,9 @@ public static class MultiRecordReader
                 offset += headerLength;
                 if (separator == RecordSeparatorMode.CrLfOrLf && offset < input.Length)
                 {
-                    if (input[offset] == 0x0d && offset + 1 < input.Length && input[offset + 1] == 0x0a) offset += 2;
-                    else if (input[offset] == 0x0a) offset++;
-                    else return new(records, $"{number}レコード目: 改行がないため、以降の読込を中止しました。");
+                    if (input[offset] == 0x0d && offset + 1 < input.Length && input[offset + 1] == 0x0a) { endings |= LineEndings.CrLf; offset += 2; }
+                    else if (input[offset] == 0x0a) { endings |= LineEndings.Lf; offset++; }
+                    else return Result($"{number}レコード目: 改行がないため、以降の読込を中止しました。");
                 }
                 continue;
             }
@@ -144,11 +149,11 @@ public static class MultiRecordReader
             offset += length;
             if (separator == RecordSeparatorMode.CrLfOrLf && offset < input.Length)
             {
-                if (input[offset] == 0x0d && offset + 1 < input.Length && input[offset + 1] == 0x0a) offset += 2;
-                else if (input[offset] == 0x0a) offset++;
+                if (input[offset] == 0x0d && offset + 1 < input.Length && input[offset + 1] == 0x0a) { endings |= LineEndings.CrLf; offset += 2; }
+                else if (input[offset] == 0x0a) { endings |= LineEndings.Lf; offset++; }
                 else throw new InvalidDataException($"{number}レコード目: 定義長 {length} バイトの後に改行がありません。");
             }
         }
-        return new(records, null);
+        return Result(null);
     }
 }

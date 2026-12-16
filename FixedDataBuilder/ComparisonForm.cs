@@ -51,7 +51,7 @@ public sealed class ComparisonForm : Form
         ConfigureGrid();
         inputRecordNumber.ValueChanged += (_, _) => { if (!refreshing) RefreshComparison(); };
         outputRecordNumber.ValueChanged += (_, _) => { if (!refreshing) RefreshComparison(); };
-        comparisonGrid.SelectionChanged += (_, _) => { if (!refreshing) ShowSelectedTrace(); };
+        comparisonGrid.CurrentCellChanged += (_, _) => { if (!refreshing) ShowSelectedTrace(); };
         comparisonGrid.CellDoubleClick += (_, args) => { if (args.RowIndex >= 0) EditSelectedMapping(); };
         editMappingButton.Click += (_, _) => EditSelectedMapping();
         clearMappingButton.Click += (_, _) => ClearSelectedMapping();

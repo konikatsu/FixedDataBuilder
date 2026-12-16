@@ -224,6 +224,7 @@ public sealed class CsvDefinitionImportForm : Form
                     column.MaximumByteLength, column.IsDigitsOnly ? "はい（X型で保持）" : "いいえ", PreviewValue(column.Example));
             }
             summary.Text = $"{(encoding.SelectedIndex == 0 ? "文字コード候補" : "指定文字コード")}: {JapaneseEncodings.Name(result.Encoding)}"
+                + (result.Endings is { } endings ? $" ／ {endings.Describe()}" : "")
                 + $" ／ {result.Fields.Count} 列 ／ データ {result.Records.Count} 行 ／ 先頭行: {(result.HasHeader ? "項目名として使用" : "データとして取り込み")}";
             error.Text = string.Empty;
             candidate = result;

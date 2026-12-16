@@ -127,7 +127,7 @@ internal static partial class Program
             using var form = new MainForm(["--definition", definition, "--data", data, "--layout", "record"]);
             var grid = Get<DataGridView>(form, "grid");
             var row = (int)Invoke(form, "RecordRowsDataStartIndex")!;
-            Equal(2, row);
+            Equal(3, row);
             Equal("12", grid[3, row].Value);
             Equal("No.1", grid.Columns[1].HeaderText);
             Equal("コード", grid[1, 0].Value);
@@ -178,7 +178,7 @@ internal static partial class Program
             Equal(true, previousBytes.SequenceEqual(File.ReadAllBytes(target)));
             Equal(previousPath, Get<string>(form, "saveDataPath"));
             var grid = Get<DataGridView>(form, "grid");
-            grid.CurrentCell = grid[2, 1];
+            grid.CurrentCell = grid[2, (int)Invoke(form, "RecordRowsDataStartIndex")!];
             Invoke(form, "UpdateHexView");
             Equal(true, Get<TextBox>(form, "hexTextBox").Text.StartsWith("HEX 表示エラー:"));
         });

@@ -20,14 +20,14 @@ internal static partial class Program
             Equal("No.1", excel[0][1].Text);
             Equal("識別番号", excel[1][1].Text);
             Equal("宛名番号", excel[1][2].Text);
-            Equal(3, Invoke(form, "RecordRowsDataStartIndex"));
+            Equal(4, Invoke(form, "RecordRowsDataStartIndex"));
         });
         Test("Horizontal CSV comments are metadata while edit, HEX, save and Excel still target the first data record", () =>
         {
             using var form = new MainForm(["--definition", Path.Combine(repo, "samples", "comment-definition.csv"),
                 "--data", Path.Combine(repo, "samples", "comment-data-utf8.csv"), "--csv-header", "present", "--layout", "record"]);
             var grid = Get<DataGridView>(form, "grid");
-            Equal(3, Invoke(form, "RecordRowsDataStartIndex"));
+            Equal(4, Invoke(form, "RecordRowsDataStartIndex"));
             Equal("項目名", grid[0, 0].Value);
             Equal("型", grid[0, 1].Value);
             Equal("コメント", grid[0, 2].Value);
@@ -44,10 +44,10 @@ internal static partial class Program
             Equal(2, Get<List<List<string>>>(form, "records").Count);
             Equal("", Get<TextBox>(form, "hexTextBox").Text);
             Invoke(form, "SelectRecord", 0);
-            Equal(3, grid.CurrentCell.RowIndex);
+            Equal(4, grid.CurrentCell.RowIndex);
             Equal(true, Get<TextBox>(form, "hexTextBox").Text.StartsWith("30 30 30 31"));
-            grid[1, 3].Value = "9999";
-            Invoke(form, "UpdateRecordValue", 3, 1);
+            grid[1, 4].Value = "9999";
+            Invoke(form, "UpdateRecordValue", 4, 1);
             Equal("9999", Get<List<List<string>>>(form, "records")[0][0]);
             Equal("0002", Get<List<List<string>>>(form, "records")[1][0]);
             var output = Path.Combine(temporaryDirectory, "horizontal-comments.csv");
@@ -79,9 +79,9 @@ internal static partial class Program
             var grid = Get<DataGridView>(form, "grid");
             Equal("コメント", grid[0, 3].Value);
             Equal("OCCURS", grid[0, 4].Value);
-            Equal(5, Invoke(form, "RecordRowsDataStartIndex"));
+            Equal(6, Invoke(form, "RecordRowsDataStartIndex"));
             Invoke(form, "SelectRecord", 0);
-            Equal(5, grid.CurrentCell.RowIndex);
+            Equal(6, grid.CurrentCell.RowIndex);
             Equal(0, Invoke(form, "CurrentRecordIndex"));
             using var bitmap = RenderGrid(form);
             var after = (IReadOnlyList<IReadOnlyList<ExcelCell>>)Invoke(form, "BuildExcelRows")!;
@@ -90,7 +90,7 @@ internal static partial class Program
             Invoke(form, "RefreshGrid");
             Equal(-1, Get<int>(form, "recordCommentRowIndex"));
             Equal("OCCURS", grid[0, 3].Value);
-            Equal(4, Invoke(form, "RecordRowsDataStartIndex"));
+            Equal(5, Invoke(form, "RecordRowsDataStartIndex"));
         });
         Test("Long comments wrap without widening data columns and survive zoom and display truncation intact", () =>
         {
@@ -125,19 +125,19 @@ internal static partial class Program
             var grid = Get<DataGridView>(form, "grid");
             Equal("[1-4]", grid[1, 2].Value);
             Equal("コメント", grid[0, 3].Value);
-            Equal(4, Invoke(form, "RecordRowsDataStartIndex"));
+            Equal(5, Invoke(form, "RecordRowsDataStartIndex"));
             var csvPath = Path.Combine(temporaryDirectory, "horizontal-convert.csv");
             Invoke(form, "WriteData", csvPath, new DataSaveOptions(DataFileFormat.Csv, CsvTextEncoding.Utf8,
                 RecordSeparatorMode.CrLfOrLf, NationalTextEncoding.ShiftJis, CsvHasHeader: true));
             Equal("コメント", grid[0, 2].Value);
-            Equal(3, Invoke(form, "RecordRowsDataStartIndex"));
+            Equal(4, Invoke(form, "RecordRowsDataStartIndex"));
             Equal(true, values.SequenceEqual(Get<List<List<string>>>(form, "records").SelectMany(row => row)));
             Invoke(form, "SetSingleRecordView", true);
             Equal(false, grid.Columns["FieldStartPosition"].Visible);
             Invoke(form, "SetSingleRecordView", false);
             Equal("No.1", grid.Columns[1].HeaderText);
             Equal("コード", grid[1, 0].Value);
-            Equal(3, Invoke(form, "RecordRowsDataStartIndex"));
+            Equal(4, Invoke(form, "RecordRowsDataStartIndex"));
         });
     }
 }

@@ -7,6 +7,7 @@ public enum ColumnTextEncoding { Utf8, Ms932, ShiftJis, Utf16Le, Utf32Le }
 /// <summary>A read-only snapshot of physical file lines, including whitespace and CSV quoting.</summary>
 public sealed record ColumnTextDocument(string Path, ColumnTextEncoding Encoding, IReadOnlyList<string> Lines)
 {
+    internal LineEndings? Endings { get; init; }
     public const int MaximumBytes = 64 * 1024 * 1024;
     public static readonly string[] EncodingNames = ["UTF-8", "MS932 (CP932)", "SJIS (JIS X 0208)", "UTF-16LE", "UTF-32LE"];
 
@@ -25,7 +26,7 @@ public sealed record ColumnTextDocument(string Path, ColumnTextEncoding Encoding
         var lines = new List<string>();
         using var reader = new StringReader(text);
         while (reader.ReadLine() is { } line) lines.Add(line);
-        return new(System.IO.Path.GetFullPath(path), selected, lines.AsReadOnly());
+        return new(System.IO.Path.GetFullPath(path), selected, lines.AsReadOnly()) { Endings = LineEndingDisplay.FromText(text) };
     }
 
     private static ColumnTextEncoding Detect(byte[] bytes)

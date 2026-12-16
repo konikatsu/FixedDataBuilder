@@ -34,6 +34,7 @@ public sealed record ComparisonRawRecord(int RecordIndex, int ByteOffset, int By
 /// </summary>
 public sealed class ComparisonDataSet
 {
+    internal LineEndings? Endings { get; init; }
     private readonly byte[]? sourceBytes;
     private readonly IReadOnlyList<ComparisonRawRecord> rawRecords;
     private readonly int[] fieldOffsets;
@@ -93,6 +94,11 @@ public sealed class ComparisonDataSet
     }
 
     /// <summary>Copy the current output model without reading or replacing a MainForm model.</summary>
+    internal static ComparisonDataSet FromMainForm(IEnumerable<FieldDefinition> fields,
+        IEnumerable<IEnumerable<string>> records, ComparisonDataProfile profile, string? definitionPath,
+        string? dataPath, DefinitionTextEncoding definitionEncoding, LineEndings? endings) =>
+        new(fields, records, profile, definitionPath, dataPath, null, null, definitionEncoding) { Endings = endings };
+
     public static ComparisonDataSet FromRecords(IEnumerable<FieldDefinition> fields,
         IEnumerable<IEnumerable<string>> records, ComparisonDataProfile? profile = null,
         string? definitionPath = null, string? dataPath = null, DefinitionTextEncoding definitionEncoding = DefinitionTextEncoding.Auto) =>
@@ -124,11 +130,12 @@ public sealed class ComparisonDataSet
                 ? field with { NationalByteWidth = width } : field).ToArray();
         }
         var bytes = SnapshotBytes(dataSnapshot);
+        var endings = LineEndings.None;
         var records = ReadEncoded(dataPath, "データ", profile.Format == DataFileFormat.Csv ? JapaneseEncodings.Name(profile.CsvEncoding)
             : JapaneseEncodings.Name(profile.DataEncoding), () => profile.Format == DataFileFormat.Csv
-            ? CsvDataReader.Read(dataPath, fields, profile.CsvEncoding, profile.CsvHasHeader)
-            : FixedLengthDataReader.Read(dataPath, fields, profile.SeparatorMode, profile.DataEncoding, profile.NationalEncoding));
-        return new(fields, records, profile, definitionPath, dataPath, bytes, definitionBytes, definitionEncoding);
+            ? CsvDataReader.Read(dataPath, fields, profile.CsvEncoding, profile.CsvHasHeader, out endings)
+            : FixedLengthDataReader.Read(dataPath, fields, profile.SeparatorMode, profile.DataEncoding, profile.NationalEncoding, out endings));
+        return new(fields, records, profile, definitionPath, dataPath, bytes, definitionBytes, definitionEncoding) { Endings = endings };
     }
 
     private static T ReadEncoded<T>(string path, string kind, string encoding, Func<T> read)

@@ -33,7 +33,7 @@ public sealed partial class ColumnTextViewForm
                 var x = inset;
                 TextRenderer.DrawText(g, $"{Title}    {index + 1} / {Map.Count} ページ    {page.Start + 1}～{page.End}行 / 全{File.Lines.Count}行",
                     labelFont, new Rectangle(x, inset, bitmap.Width - 2 * inset, 22), Color.Black, flags);
-                TextRenderer.DrawText(g, $"{Time:yyyy-MM-dd HH:mm:ss zzz}    {ColumnTextDocument.EncodingNames[(int)File.Encoding]}    {Path.GetFileName(File.Path)}",
+                TextRenderer.DrawText(g, $"{Time:yyyy-MM-dd HH:mm:ss zzz}    {ColumnTextDocument.EncodingNames[(int)File.Encoding]}    {File.Endings?.Describe()}    {Path.GetFileName(File.Path)}",
                     labelFont, new Rectangle(x, inset + 22, bitmap.Width - 2 * inset, 22), Color.DimGray, flags | TextFormatFlags.EndEllipsis);
 
                 for (var c = 0; c < page.Columns; c++)

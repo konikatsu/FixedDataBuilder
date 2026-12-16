@@ -78,6 +78,7 @@ public sealed partial class MainForm : Form
     private CsvTextEncoding currentCsvEncoding = CsvTextEncoding.Utf8;
     private bool currentCsvHasHeader;
     private bool IsCsv => currentDataFileFormat == DataFileFormat.Csv;
+    private LineEndings? currentEndings;
     private RecordSeparatorMode currentSeparatorMode = RecordSeparatorMode.CrLfOrLf;
     private DataEncodingProfile currentDataEncodingProfile = DataEncodingProfile.ShiftJis;
     private NationalTextEncoding currentNationalTextEncoding = NationalTextEncoding.ShiftJis;
@@ -550,15 +551,14 @@ public sealed partial class MainForm : Form
                 RefreshGrid();
             }
         };
-        grid.SelectionChanged += (_, _) =>
+        // SelectionChanged can still refer to the previous cell while a ruler row is rebuilt.
+        grid.CurrentCellChanged += (_, _) =>
         {
-            if (!isRefreshingGrid)
-            {
-                UpdateHexView();
-                UpdateRowActionControls();
-                UpdateCommentEditor();
-            }
+            if (isRefreshingGrid) return;
+            UpdateHexView();
+            UpdateCommentEditor();
         };
+        grid.SelectionChanged += (_, _) => { if (!isRefreshingGrid) UpdateRowActionControls(); };
         grid.CellPainting += (_, e) => { PaintTextPaddingArea(e); PaintByteGuideLines(e); };
         grid.ZoomWheel += (_, e) => ChangeZoomFromWheel(e.Delta);
         hexTextBox.ZoomWheel += (_, e) => ChangeZoomFromWheel(e.Delta);
@@ -1000,6 +1000,7 @@ public sealed partial class MainForm : Form
         if (definition is null) return false;
         var (loadedFields, loadedDefinitionEncoding) = definition.Value;
         // 読み込み・選択が完了してから現在の定義を置き換える。
+        currentEndings = null;
         currentDataFileFormat = DataFileFormat.FixedLength;
         currentCsvHasHeader = false;
         currentDataEncodingProfile = (IsCopybookPath(path)
@@ -1079,6 +1080,7 @@ public sealed partial class MainForm : Form
         }
         else
         {
+            currentEndings = null;
             currentDataFileFormat = DataFileFormat.FixedLength;
             currentCsvHasHeader = false;
             currentDataEncodingProfile = (IsCopybookPath(path)
@@ -1150,10 +1152,11 @@ public sealed partial class MainForm : Form
             loadedFields = loadedFields.Select(field => field.Type == FieldDataType.FullWidthText
                 ? field with { NationalByteWidth = width } : field).ToList();
         }
+        var endings = LineEndings.None;
         var loadedRecords = string.IsNullOrWhiteSpace(dataPath) ? null
-            : IsCsv ? CsvDataReader.Read(dataPath, loadedFields, currentCsvEncoding, currentCsvHasHeader)
+            : IsCsv ? CsvDataReader.Read(dataPath, loadedFields, currentCsvEncoding, currentCsvHasHeader, out endings)
             : FixedLengthDataReader.Read(dataPath, loadedFields, currentSeparatorMode,
-                currentDataEncodingProfile, currentNationalTextEncoding);
+                currentDataEncodingProfile, currentNationalTextEncoding, out endings);
 
         grid.CancelEdit();
         if (definition is not null)
@@ -1164,6 +1167,7 @@ public sealed partial class MainForm : Form
             hiddenFieldIndexes.UnionWith(hidden);
         }
         records.Clear();
+        currentEndings = loadedRecords is null ? null : endings;
         if (loadedRecords is not null) records.AddRange(loadedRecords);
         NormalizeRecords();
         UpdateSeparatorModeText();
@@ -1183,7 +1187,8 @@ public sealed partial class MainForm : Form
     {
         EnsureKnownSampleSelection(path, separatorMode, nationalTextEncoding);
         var loadedFields = BuildFieldsForNationalTextEncoding(nationalTextEncoding);
-        var loadedRecords = FixedLengthDataReader.Read(path, loadedFields, separatorMode, textEncoding ?? currentDataEncodingProfile, nationalTextEncoding);
+        var loadedRecords = FixedLengthDataReader.Read(path, loadedFields, separatorMode, textEncoding ?? currentDataEncodingProfile, nationalTextEncoding, out var endings);
+        currentEndings = endings;
         currentDataEncodingProfile = textEncoding ?? currentDataEncodingProfile;
         ApplyNationalTextEncoding(nationalTextEncoding);
         currentDataFileFormat = DataFileFormat.FixedLength;
@@ -1216,7 +1221,8 @@ public sealed partial class MainForm : Form
     private void LoadCsvData(string path, CsvTextEncoding encoding, bool hasHeader = false)
     {
         // 解析成功までは現在のデータ・保存先・固定長の文字コードを変更しない。
-        var loadedRecords = CsvDataReader.Read(path, fields, encoding, hasHeader);
+        var loadedRecords = CsvDataReader.Read(path, fields, encoding, hasHeader, out var endings);
+        currentEndings = endings;
         records.Clear();
         records.AddRange(loadedRecords);
         NormalizeRecords();
@@ -2098,6 +2104,9 @@ public sealed partial class MainForm : Form
             ApplyNationalTextEncoding(options.NationalEncoding);
             currentSeparatorMode = options.SeparatorMode;
         }
+        currentEndings = (options.Format == DataFileFormat.Csv && (options.CsvHasHeader || records.Count > 0))
+            || (options.Format == DataFileFormat.FixedLength && options.SeparatorMode == RecordSeparatorMode.CrLfOrLf && records.Count > 0)
+            ? LineEndings.CrLf : LineEndings.None;
         currentDataFileFormat = options.Format;
         currentCsvEncoding = options.CsvEncoding;
         currentCsvHasHeader = options.Format == DataFileFormat.Csv && options.CsvHasHeader;
@@ -2202,6 +2211,7 @@ public sealed partial class MainForm : Form
         records.Clear();
         records.AddRange(imported.Records.Select(record => record.ToList()));
         saveDataPath = null;
+        currentEndings = null;
         SetPathText(definitionPathTextBox, $"(Excel) {path}");
         SetPathText(dataPathTextBox, path);
         layout = imported.LayoutName == "レコード縦" ? GridLayout.RecordRows : GridLayout.FieldRows;
@@ -3289,10 +3299,11 @@ public sealed partial class MainForm : Form
     {
         if (IsCsv)
         {
-            separatorModeTextBox.Text = $"可変長CSV / {JapaneseEncodings.Name(currentCsvEncoding)} / {(currentCsvHasHeader ? "ヘッダーあり" : "ヘッダーなし")} / 空白を保持";
+            separatorModeTextBox.Text = $"可変長CSV / {JapaneseEncodings.Name(currentCsvEncoding)}{(currentEndings is { } endings ? " / " + endings.Describe() : "")} / {(currentCsvHasHeader ? "ヘッダーあり" : "ヘッダーなし")} / 空白を保持";
             return;
         }
-        var separatorText = currentSeparatorMode == RecordSeparatorMode.None
+        var separatorText = currentEndings is { } actual ? "固定長 / " + actual.Describe()
+            : currentSeparatorMode == RecordSeparatorMode.None
             ? "改行なし"
             : "改行あり (CRLF/LF)";
         var encodingText = JapaneseEncodings.Name(currentDataEncodingProfile);

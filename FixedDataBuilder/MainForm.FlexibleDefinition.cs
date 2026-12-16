@@ -28,6 +28,7 @@ public sealed partial class MainForm
         if (!File.Exists(path)) throw new FileNotFoundException("データファイルが見つかりません。", path);
         pendingDataPath = path;
         saveDataPath = null;
+        currentEndings = null;
         SetPathText(dataPathTextBox, path);
         separatorModeTextBox.Text = "データ選択済み・定義の読み込み待ち";
         SetStatus("データを選択しました。「ファイル → 定義を開く...」で定義を選ぶと、読込条件を確認して読み込みます。");
@@ -152,6 +153,7 @@ public sealed partial class MainForm
             ApplyDefinition(path, loadedFields, loadedEncoding);
             ClearPathText(dataPathTextBox);
             saveDataPath = null;
+            currentEndings = null;
             singleRecordIndex = 0;
             records.Clear();
             records.Add(CreateEmptyRecord());
@@ -177,8 +179,8 @@ public sealed partial class MainForm
             ? field with { NationalByteWidth = NationalTextEncodingHelper.FixedByteWidth(options.NationalEncoding) } : field).ToArray();
         var profile = options.TextEncoding ?? DataEncodingProfile.ShiftJis;
         if (!isCsv) EnsureSampleSelectionForDefinition(dataPath, options.SeparatorMode, options.NationalEncoding, definitionPath);
-        var preparedRecords = isCsv ? CsvDataReader.Read(dataPath, preparedFields, options.CsvEncoding, options.CsvHasHeader)
-            : FixedLengthDataReader.Read(dataPath, preparedFields, options.SeparatorMode, profile, options.NationalEncoding);
+        var preparedRecords = isCsv ? CsvDataReader.Read(dataPath, preparedFields, options.CsvEncoding, options.CsvHasHeader, out var endings)
+            : FixedLengthDataReader.Read(dataPath, preparedFields, options.SeparatorMode, profile, options.NationalEncoding, out endings);
         // Both files and selected conditions are valid before changing the current document.
         grid.CancelEdit();
         ApplyDefinition(definitionPath, preparedFields, definitionEncoding);
@@ -190,6 +192,7 @@ public sealed partial class MainForm
         currentNationalTextEncoding = options.NationalEncoding;
         records.Clear();
         records.AddRange(preparedRecords);
+        currentEndings = endings;
         saveDataPath = dataPath;
         SetPathText(dataPathTextBox, dataPath);
         RememberCsvInferenceHistory(recentDefinitionFiles, definitionPath);

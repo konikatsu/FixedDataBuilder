@@ -10,9 +10,15 @@ public static class CsvDataReader
     public static IReadOnlyList<List<string>> Read(string path, IReadOnlyList<FieldDefinition> fields,
         CsvTextEncoding textEncoding = CsvTextEncoding.Utf8, bool hasHeader = false)
     {
+        return Read(path, fields, textEncoding, hasHeader, out _);
+    }
+
+    internal static IReadOnlyList<List<string>> Read(string path, IReadOnlyList<FieldDefinition> fields,
+        CsvTextEncoding textEncoding, bool hasHeader, out LineEndings endings)
+    {
         var columnCount = fields.Count(field => !field.IsRedefines);
         if (columnCount == 0) throw new InvalidDataException("定義書に項目がありません。");
-        var rows = ParseRows(path, textEncoding, columnCount, hasHeader);
+        var rows = ParseRows(path, textEncoding, columnCount, hasHeader, out endings);
         return rows.Skip(hasHeader ? 1 : 0).Select(cells =>
         {
             var column = 0;
@@ -27,11 +33,15 @@ public static class CsvDataReader
     /// <summary>定義を使わず、先頭論理行の列数にそろったCSVを読み込む。全値と空白を保持する。</summary>
     public static IReadOnlyList<List<string>> ReadRows(string path,
         CsvTextEncoding textEncoding = CsvTextEncoding.Utf8)
-        => ParseRows(path, textEncoding, expectedColumnCount: null, hasHeader: false);
+        => ReadRows(path, textEncoding, out _);
+
+    internal static IReadOnlyList<List<string>> ReadRows(string path, CsvTextEncoding textEncoding, out LineEndings endings)
+        => ParseRows(path, textEncoding, null, false, out endings);
 
     private static IReadOnlyList<List<string>> ParseRows(string path, CsvTextEncoding textEncoding,
-        int? expectedColumnCount, bool hasHeader)
+        int? expectedColumnCount, bool hasHeader, out LineEndings endings)
     {
+        endings = LineEndings.None;
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         using var reader = CsvUnicodeEncoding.OpenReader(path, textEncoding);
         var records = new List<List<string>>();
@@ -93,7 +103,12 @@ public static class CsvDataReader
             else if (ch is '\r' or '\n')
             {
                 FinishRecord();
-                if (ch == '\r' && reader.Peek() == '\n') reader.Read();
+                if (ch == '\r' && reader.Peek() == '\n')
+                {
+                    reader.Read();
+                    endings |= LineEndings.CrLf;
+                }
+                else endings |= ch == '\r' ? LineEndings.Cr : LineEndings.Lf;
                 line++;
                 recordStartLine = line;
             }

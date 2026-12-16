@@ -16,6 +16,13 @@ public static class FixedLengthDataReader
         DataEncodingProfile encodingProfile,
         NationalTextEncoding nationalTextEncoding)
     {
+        return Read(path, fields, separatorMode, encodingProfile, nationalTextEncoding, out _);
+    }
+
+    internal static IReadOnlyList<List<string>> Read(string path, IReadOnlyList<FieldDefinition> fields,
+        RecordSeparatorMode separatorMode, DataEncodingProfile encodingProfile,
+        NationalTextEncoding nationalTextEncoding, out LineEndings endings)
+    {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
         var encoding = JapaneseEncodings.ForData(encodingProfile);
         var bytes = File.ReadAllBytes(path);
@@ -25,21 +32,25 @@ public static class FixedLengthDataReader
             throw new InvalidDataException("定義書に項目がありません。");
         }
 
-        var records = SplitRecords(bytes, recordLength, separatorMode);
+        var records = SplitRecords(bytes, recordLength, separatorMode, out endings);
         return records.Select(record => DecodeRecord(record, fields, encoding, nationalTextEncoding)).ToList();
     }
 
     internal static List<byte[]> SplitRecords(byte[] bytes, int recordLength, RecordSeparatorMode separatorMode)
+        => SplitRecords(bytes, recordLength, separatorMode, out _);
+
+    private static List<byte[]> SplitRecords(byte[] bytes, int recordLength, RecordSeparatorMode separatorMode, out LineEndings endings)
     {
+        endings = LineEndings.None;
         return separatorMode switch
         {
             RecordSeparatorMode.None => SplitRecordsWithoutLineBreaks(bytes, recordLength),
-            RecordSeparatorMode.CrLfOrLf => SplitRecordsWithLineBreaks(bytes, recordLength),
+            RecordSeparatorMode.CrLfOrLf => SplitRecordsWithLineBreaks(bytes, recordLength, ref endings),
             _ => throw new InvalidOperationException($"未対応のレコード区切りです: {separatorMode}")
         };
     }
 
-    private static List<byte[]> SplitRecordsWithLineBreaks(byte[] bytes, int recordLength)
+    private static List<byte[]> SplitRecordsWithLineBreaks(byte[] bytes, int recordLength, ref LineEndings endings)
     {
         var records = new List<byte[]>();
         var offset = 0;
@@ -48,7 +59,7 @@ public static class FixedLengthDataReader
         {
             if (IsLineBreak(bytes[offset]))
             {
-                offset = SkipLineBreak(bytes, offset);
+                offset = SkipLineBreak(bytes, offset, ref endings);
                 continue;
             }
 
@@ -64,7 +75,7 @@ public static class FixedLengthDataReader
 
             if (offset < bytes.Length && IsLineBreak(bytes[offset]))
             {
-                offset = SkipLineBreak(bytes, offset);
+                offset = SkipLineBreak(bytes, offset, ref endings);
             }
         }
 
@@ -209,13 +220,15 @@ public static class FixedLengthDataReader
 
     private static bool IsLineBreak(byte value) => value is 0x0D or 0x0A;
 
-    private static int SkipLineBreak(byte[] bytes, int offset)
+    private static int SkipLineBreak(byte[] bytes, int offset, ref LineEndings endings)
     {
         if (bytes[offset] == 0x0D && offset + 1 < bytes.Length && bytes[offset + 1] == 0x0A)
         {
+            endings |= LineEndings.CrLf;
             return offset + 2;
         }
 
+        endings |= bytes[offset] == 0x0D ? LineEndings.Cr : LineEndings.Lf;
         return offset + 1;
     }
 }

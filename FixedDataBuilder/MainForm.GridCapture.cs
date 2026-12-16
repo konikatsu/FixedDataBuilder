@@ -7,8 +7,8 @@ namespace FixedDataBuilder;
 public sealed partial class MainForm
 {
     private readonly ToolStripMenuItem captureAllImagesButton = new("一覧の全範囲を画像保存...") { Name = "CaptureAllImages", Enabled = false };
-    private const int CaptureBannerHeight = 100;
-    private const int CaptureFooterHeight = 26;
+    private const int CaptureBannerHeight = CaptureFileInfo.HeaderHeight;
+    private const int CaptureFooterHeight = CaptureFileInfo.FooterHeight;
 
     private string CaptureViewName() => layout == GridLayout.FieldRows ? "項目縦" : "レコード縦";
 
@@ -188,21 +188,13 @@ public sealed partial class MainForm
 
     private Bitmap CreateGridCaptureCanvas(GridCaptureAxisPage columns, GridCaptureAxisPage rows, string pageLabel)
     {
-        const int inset = GridCaptureImageLayout.Inset;
         var bitmap = GridCaptureImageLayout.CreateCanvas(columns.Length, rows.Length, CaptureBannerHeight + CaptureFooterHeight, grid.DeviceDpi);
         try
         {
             using var graphics = Graphics.FromImage(bitmap);
-            using var headingFont = new Font(FontFamily.GenericSansSerif, 12f, FontStyle.Regular, GraphicsUnit.Pixel);
-            var flags = TextFormatFlags.NoPrefix | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis
-                | TextFormatFlags.PreserveGraphicsClipping;
-            var headings = new[] { WindowTitle + " / " + CaptureViewName() + (hasUnsavedChanges ? " 【未保存の編集を含む】" : ""),
-                "定義: " + definitionPathTextBox.Text, "データ: " + dataPathTextBox.Text,
-                separatorModeTextBox.Text, pageLabel };
-            for (var line = 0; line < headings.Length; line++)
-                TextRenderer.DrawText(graphics, headings[line], headingFont, new Rectangle(inset, inset + line * 20, bitmap.Width - 2 * inset, 20), Color.Black, flags);
-            TextRenderer.DrawText(graphics, pageLabel, headingFont,
-                new Rectangle(inset, bitmap.Height - inset - CaptureFooterHeight, bitmap.Width - 2 * inset, CaptureFooterHeight), Color.DimGray, flags);
+            var footer = $"{WindowTitle} / {CaptureViewName()}" + (hasUnsavedChanges ? " 【未保存】" : "") + " / " + pageLabel;
+            CaptureFileInfo.Draw(graphics, bitmap.Size, definitionPathTextBox.Text, dataPathTextBox.Text,
+                separatorModeTextBox.Text, footer);
             return bitmap;
         }
         catch { bitmap.Dispose(); throw; }

@@ -128,6 +128,7 @@ internal static partial class Program
         {
             using var form = new MainForm();
             var fields = Get<List<FieldDefinition>>(form, "fields");
+            Get<ToolStripMenuItem>(form, "fieldRowsButton").PerformClick();
             fields.Add(new("TEXT", FieldDataType.Text, 1));
             Get<List<List<string>>>(form, "records").Add(["X"]);
             Invoke(form, "RefreshGrid");

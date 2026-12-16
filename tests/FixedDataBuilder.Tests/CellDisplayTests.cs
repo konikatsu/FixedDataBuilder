@@ -12,6 +12,7 @@ internal static partial class Program
             {
                 using var form = CreateCellDisplayForm(recordRows);
                 var grid = Get<DataGridView>(form, "grid");
+                form.Height = 1050;
                 using var font = new Font(fontName, size);
                 grid.Font = font;
                 grid.DefaultCellStyle.Font = font;
@@ -41,7 +42,8 @@ internal static partial class Program
                 Equal(DataGridViewContentAlignment.TopLeft, grid.RowHeadersDefaultCellStyle.Alignment);
                 foreach (DataGridViewRow row in grid.Rows)
                 foreach (DataGridViewCell cell in row.Cells)
-                    Equal(DataGridViewContentAlignment.TopLeft, cell.InheritedStyle.Alignment);
+                    Equal(recordRows && row.Index == Get<int>(form, "recordRulerRowIndex")
+                        ? DataGridViewContentAlignment.MiddleLeft : DataGridViewContentAlignment.TopLeft, cell.InheritedStyle.Alignment);
                 if (recordRows)
                 {
                     Equal("カラム番号", grid.Columns[0].HeaderText);
@@ -67,7 +69,7 @@ internal static partial class Program
             foreach (var recordRows in new[] { false, true })
             {
                 using var form = CreateBasicForm(repo);
-                if (recordRows) Get<ToolStripMenuItem>(form, "recordRowsButton").PerformClick();
+                if (!recordRows) Get<ToolStripMenuItem>(form, "fieldRowsButton").PerformClick();
                 var grid = Get<DataGridView>(form, "grid");
                 foreach (DataGridViewColumn column in grid.Columns)
                 {
@@ -111,7 +113,7 @@ internal static partial class Program
             var column = grid.Columns[1];
             column.Width += 51;
             var width = column.Width;
-            grid.CurrentCell = grid[1, 6];
+            grid.CurrentCell = grid[1, (int)Invoke(form, "RecordRowsDataStartIndex")! + 4];
             Equal(true, grid.BeginEdit(false));
             ((TextBox)grid.EditingControl!).Text = "111";
             Equal(true, grid.EndEdit());

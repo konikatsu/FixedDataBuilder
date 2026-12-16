@@ -53,6 +53,7 @@ public sealed partial class MainForm
         var previousRecords = records.ToArray();
         var previousOptions = CurrentSaveOptions();
         var previousSavePath = saveDataPath;
+        var previousEndings = currentEndings;
         var previousDataPath = GetCurrentDataPath();
         var previousDirty = hasUnsavedChanges;
         var previousRecord = singleRecordIndex;
@@ -73,6 +74,7 @@ public sealed partial class MainForm
             records.AddRange(newRecords);
             // Generated data is a new document. Saving must never overwrite its baseline file implicitly.
             saveDataPath = null;
+            currentEndings = null;
             ClearPathText(dataPathTextBox);
             singleRecordIndex = 0;
             generatedTestData = result;
@@ -93,6 +95,7 @@ public sealed partial class MainForm
             currentDataEncodingProfile = previousOptions.TextEncoding ?? DataEncodingProfile.ShiftJis;
             currentNationalTextEncoding = previousOptions.NationalEncoding;
             saveDataPath = previousSavePath;
+            currentEndings = previousEndings;
             if (string.IsNullOrEmpty(previousDataPath)) ClearPathText(dataPathTextBox);
             else SetPathText(dataPathTextBox, previousDataPath);
             singleRecordIndex = previousRecord;

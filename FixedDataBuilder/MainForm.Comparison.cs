@@ -5,10 +5,10 @@ public sealed partial class MainForm
     private readonly Button comparisonButton = new() { Name = "OpenVisualComparison", Text = "入力・出力を並べて表示...", AutoSize = true };
     private readonly ToolStripMenuItem comparisonMenu = new("入力・出力を並べて表示...");
 
-    private ComparisonDataSet CreateComparisonOutputSnapshot() => ComparisonDataSet.FromRecords(fields,
+    private ComparisonDataSet CreateComparisonOutputSnapshot() => ComparisonDataSet.FromMainForm(fields,
         records, new ComparisonDataProfile(currentDataFileFormat, currentCsvEncoding, currentCsvHasHeader,
             currentSeparatorMode, currentDataEncodingProfile, currentNationalTextEncoding),
-        GetCurrentDefinitionPath() ?? definitionSaveSuggestionPath, GetCurrentDataPath(), definitionEncoding: appliedDefinitionTextEncoding);
+        GetCurrentDefinitionPath() ?? definitionSaveSuggestionPath, GetCurrentDataPath(), appliedDefinitionTextEncoding, currentEndings);
 
     internal VisualComparisonForm CreateVisualComparisonForm() => new(fields.Count > 0 && records.Count > 0
         ? CreateComparisonOutputSnapshot() : null, displayFont,

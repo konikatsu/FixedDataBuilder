@@ -32,6 +32,7 @@ public sealed partial class MultiRecordViewForm : Form
     private IReadOnlyList<ViewRow> rows = [];
     private MultiRecordDefinition? loadedDefinition;
     private MultiRecordReadResult? loadedData;
+    private string loadedDefinitionPath = "", loadedDataPath = "", loadedFormat = "";
     private int[]? fieldColumnWidths;
     private int[]? alignedWidths;
     private int[]? indentedWidths;
@@ -153,9 +154,14 @@ public sealed partial class MultiRecordViewForm : Form
             if (IsDisposed) return;
             alignedWidths = result.aligned; indentedWidths = result.indented;
             fieldColumnWidths = indentBody.Checked ? indentedWidths : alignedWidths;
+            // Use the paths and conditions of the loaded records, even if another file is selected later.
+            loadedDefinitionPath = defPath;
+            loadedDataPath = filePath;
+            loadedFormat = $"固定長 / {result.data.Endings?.Describe()} / X項目: {JapaneseEncodings.Name(encoding)} / 型N: {NationalTextEncodingHelper.DisplayName(national)}";
+            if (result.data.IncompleteReason is not null) loadedFormat = "【読込中断・読込分のみ】 " + loadedFormat;
             Populate(result.definition, result.data);
             var warnings = rows.Count(r => r.Kind == "value" && r.Warning is not null);
-            status.Text = $"{result.data.Records.Count:N0}レコード / ヘッダー {result.data.Records.Count(r => r.Kind == '1'):N0}件 / 明細 {result.data.Records.Count(r => r.Kind == '2'):N0}件 / 警告 {warnings:N0}件"
+            status.Text = $"{result.data.Records.Count:N0}レコード / ヘッダー {result.data.Records.Count(r => r.Kind == '1'):N0}件 / 明細 {result.data.Records.Count(r => r.Kind == '2'):N0}件 / 警告 {warnings:N0}件 / {result.data.Endings?.Describe()}"
                 + (result.data.IncompleteReason is null ? "" : "　⚠ " + result.data.IncompleteReason);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or OverflowException)

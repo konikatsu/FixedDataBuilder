@@ -21,6 +21,7 @@ internal static partial class Program
             var original = Encoding.ASCII.GetBytes("01A1H  1\r\n01A2D  1\r\n01A1H  2\r\n01A2D  2\r\n01A2D  3\r\n");
             File.WriteAllBytes(path, original);
             var data = MultiRecordReader.Read(path, definition, 4, RecordSeparatorMode.CrLfOrLf, DataEncodingProfile.ShiftJis, NationalTextEncoding.ShiftJis);
+            Equal("CrLf", data.GetType().GetProperty("Endings", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(data)!.ToString());
             Equal("12122", string.Concat(data.Records.Select(x => x.Kind)));
             Equal("H  1", data.Records[0].Values[3]); Equal("D  3", data.Records[4].Values[3]);
             Equal(true, original.SequenceEqual(File.ReadAllBytes(path))); Equal(null, data.IncompleteReason);

@@ -26,6 +26,12 @@ internal static partial class Program
         try
         {
             var repo = Path.GetFullPath(args[0]);
+            if (args.Length == 2 && args[1] == "--test-file-info")
+            {
+                RunFileInfoTests();
+                Console.WriteLine($"PASS: {passed} tests");
+                return 0;
+            }
             if (args.Length == 2 && args[1] == "--test-column-capture")
             {
                 RunColumnCaptureTests();
@@ -247,6 +253,7 @@ internal static partial class Program
                 Equal(3, csvRecords.Count);
                 Equal(true, CopybookDefinitionReader.Read(Path.Combine(repo, "samples", "copybook-basic-definition.cbl")).Count > 0);
             });
+            RunFileInfoTests();
             RunCellDisplayTests(repo);
             RunDragDropTests(repo);
             RunCsvDataTests(repo);

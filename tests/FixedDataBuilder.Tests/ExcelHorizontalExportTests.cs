@@ -32,9 +32,15 @@ internal static partial class Program
             Equal("FFE1F2FC", rows[3][1].BackgroundColor);
             Equal("FFE2F2E2", rows[4][0].BackgroundColor);
             Equal(ExcelCellKind.Comment, rows[3][1].Kind);
+            var excelRow = 1;
             for (var row = 0; row < grid.Rows.Count; row++)
-            for (var column = 0; column < grid.Columns.Count; column++)
-                Equal(grid[column, row].Value?.ToString() ?? "", rows[row + 1][column].Text);
+            {
+                if (row == Get<int>(form, "recordRulerRowIndex")) continue;
+                for (var column = 0; column < grid.Columns.Count; column++)
+                    Equal(grid[column, row].Value?.ToString() ?? "", rows[excelRow][column].Text);
+                excelRow++;
+            }
+            Equal(rows.Count, excelRow);
             Equal(false, rows.SelectMany(row => row).Any(cell => cell.Text.StartsWith("CSV列")));
         });
         Test("Excel XML uses solid screen colors, separate cells and wrapped comments with explicit row height", () =>
