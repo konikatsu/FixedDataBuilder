@@ -3299,7 +3299,7 @@ public sealed partial class MainForm : Form
     {
         if (IsCsv)
         {
-            separatorModeTextBox.Text = $"可変長CSV / {JapaneseEncodings.Name(currentCsvEncoding)}{(currentEndings is { } endings ? " / " + endings.Describe() : "")} / {(currentCsvHasHeader ? "ヘッダーあり" : "ヘッダーなし")} / 空白を保持";
+            separatorModeTextBox.Text = $"可変長CSV / {JapaneseEncodings.Name(currentCsvEncoding)}{(currentEndings is { } endings ? " / " + endings.Describe() : "")} / {(currentCsvHasHeader ? "ヘッダーあり" : "ヘッダーなし")}";
             return;
         }
         var separatorText = currentEndings is { } actual ? "固定長 / " + actual.Describe()

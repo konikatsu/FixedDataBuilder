@@ -24,6 +24,18 @@ internal static partial class Program
                 Equal(true, Info(form).Contains("改行コード: " + expected + " /"));
             }
         });
+        Test("CSV file info ends with header status and keeps all spaces in the data", () =>
+        {
+            const string value = " 　A B　 ";
+            foreach (var header in new[] { true, false })
+            {
+                File.WriteAllText(path, (header ? "商品番号,商品名\r\n" : "") + $"0001,{value}\r\n");
+                using var form = new MainForm(["--definition", definition, "--data", path, "--format", "csv",
+                    "--csv-encoding", "utf8", "--csv-header", header ? "present" : "none"]);
+                Equal("可変長CSV / UTF-8 / 改行コード: CRLF / " + (header ? "ヘッダーあり" : "ヘッダーなし"), Info(form));
+                Equal(value, Get<List<List<string>>>(form, "records")[0][1]);
+            }
+        });
         Test("Comparison sides, reload and save report the actual file endings", () =>
         {
             File.WriteAllText(path, "0001,果物\n0002,雑貨");
