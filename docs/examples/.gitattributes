@@ -1,0 +1,2 @@
+# Keep the example CSV line endings as shown in the screenshots.
+*.csv -text
